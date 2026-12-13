@@ -105,11 +105,13 @@ start)
   say "   Do not unplug and do not close this window while it says 'restoring'."
   rule
   trap ':' INT   # Ctrl-C reaches the start script too; this window stays until the restore is done
-  ( if IFS= read -r _enter; then   # Enter = stop; a closed input (no keyboard) is not a stop request
+  ( trap 'exit 0' TERM
+    if IFS= read -r _enter; then   # Enter = stop; a closed input (no keyboard) is not a stop request
       for _i in 1 2 3 4 5; do [ -s "$PIDF" ] && break; sleep 1; done
       kill -TERM "$(cat "$PIDF" 2> /dev/null)" 2> /dev/null
     fi ) <&0 &
   WATCH=$!
+  disown "$WATCH" 2> /dev/null
   ANALOG_OUT="$O" bash -c 'echo $$ > "$1"; shift; exec bash "$@"' _ "$PIDF" "$APP/analog_start.sh" --accept-risk "$@" < /dev/null
   RC=$?
   kill "$WATCH" 2> /dev/null; sleep 0.3; kill -9 "$WATCH" 2> /dev/null
