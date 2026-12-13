@@ -135,3 +135,37 @@ Grouped by the stage where it appears.
 *If you hit a message that is not listed here, or one marked "not documented yet, please report it",
 open an issue with your `summary.txt` and the status lines. (Documents this file is based on:
 `release/v0.3.1/analog_start.sh`, `analog_common.sh`, `analog_stop.sh`, and `release/v0.3.1/README.md`.)*
+
+## 3. Typos and a missing `--accept-risk`
+
+From a second draft of this page (#120).
+
+### If you mistyped the command
+
+These appear before anything else happens, and nothing on the goggles is touched.
+
+- **`unknown argument <X> (see: bash analog_start.sh --help)`** — the command has a typo. Run
+  `bash analog_start.sh --help` to see the options.
+- **`--channel <X> is not in the receiver's table: ...`** — that channel is not one of the 68 the receiver scans. Use
+  one from the table the message prints.
+- **`--freq <X> is not in the receiver's table (MHz): ...`** — that frequency is not in the table. Use one from the
+  table the message prints.
+- **`--gain needs 0..13 or stock`** — the receiver gain must be a number from 0 to 13, or the word `stock`.
+- **`--minutes needs a whole number`**, **`--chunk needs a whole number of seconds`**, **`--chunk: 10 to 3000 s`**,
+  **`ANALOG_SPAN_S: 60 to 3600 s (the writer's limit)`** — a number is missing or out of its allowed range.
+- **`--ring needs c or old`**, **`--writer needs fsync or front`** — those two test-only options take one of the two
+  named values.
+
+### If you run it without `--accept-risk`
+
+Running `bash analog_start.sh` on its own (without `--accept-risk`, and without `--dry` or `--help`) prints the
+**RISK NOTICE** and stops. This is normal: the project will not touch the goggles until you accept the risk. Read
+[SAFETY.md](../../release/v0.3.1/SAFETY.md) and
+[DISCLAIMER.md](../../release/v0.3.1/DISCLAIMER.md), then start with `bash analog_start.sh --accept-risk`.
+
+---
+
+*Every message above is quoted from the scripts and the release README. If you see a message that is not here, or one
+whose "what to do" turned out to be wrong, please report it on the
+[issue tracker](https://github.com/AndriiShramko/shramko-analog-fpv-link/issues) with your `summary.txt` — that is how
+this page stays honest.*
