@@ -8,7 +8,25 @@ work in progress lives on the branch
 and a glass-to-glass latency of at most 20 ms (ideally under 10 ms, 5 ms as the dream). The goggles must stay
 usable: everything we run on them is volatile or reversible.
 
-## Now (2026-12-13, evening): v0.5.1-alpha, installable from Shramko Goggles Link
+## Now (2026-12-13, night): v0.5.2-alpha, Pause and Resume
+
+- **Released:** [v0.5.2-alpha](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/tag/v0.5.2-alpha) ([release README](../release/v0.5.2/README.md)),
+  `analog-v0.5.2-alpha.zip` sha256 `c0092093bf6eb26219587752932ff5806052bc071e4eac95c85842bfae9012af` (1738709 bytes, built twice from the
+  same commit with the same result). The tinkerglass bundle on the goggles is the same as in v0.5.0 and v0.5.1.
+- **New:** `pause` (tinkerglass' `tgd stop`, never `safe on`; it checks that DJI's screen and radio services run again)
+  and `resume` (`tgd start --detach` from the PC, then the health check) for the Permanent mode; `status` says whether
+  the installed tinkerglass is this package's (`ours`) and how its session runs (`session`); `install`, `try` and
+  `resume` refuse a tinkerglass this package did not install. The backup and `remove`'s copy of tgd moved from
+  `/data/local/tmp` to `/data/shramko-analog` (root, 0700) ([#140](https://github.com/AndriiShramko/shramko-analog-fpv-link/issues/140), L5 and L6).
+- **Evidence (DJI Goggles 3, 01.00.1600, 13 December), with this exact zip:** `install`, `status`, `pause` (5 s, both
+  DJI services running), `resume` (53 s, healthy), `remove` checked against the new backup (start files back to the
+  backup's bytes, the backup on the goggles deleted), `install` again, and a second `install` refused with exit 3. The
+  `remove` of the v0.5.1 install before it ran with a build that differs from this zip only in one line of text.
+- **Version channel:** serial 2, 01.00.1600: v0.5.2-alpha recommended, v0.5.1-alpha old.
+- **Safety:** an independent security review of the branch before the build: no high findings; the low ones were fixed
+  in the release, one is left with its reason in #140.
+
+## Earlier the same evening: v0.5.1-alpha, installable from Shramko Goggles Link
 
 - **Released:** [v0.5.1-alpha](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/tag/v0.5.1-alpha) ([release README](../release/v0.5.1/README.md)),
   `analog-v0.5.1-alpha.zip` sha256 `570d9d16e2cef25622d6fd1a2daa2a6a9259019d3d74838fecda057f327ce741` (1731189 bytes,
