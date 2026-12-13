@@ -1,7 +1,7 @@
 **Analog in DJI Goggles 3's own menu: ANALOG next to your O4 in *Select Aircraft*.** Firmware **01.00.1600** only.
 Alpha, bench only, never to fly.
 
-`analog-v0.5.0-alpha.zip` — sha256 `ZIP_SHA`
+`analog-v0.5.0-alpha.zip` — sha256 `06f313e24e2e4e1b84d768f5bd36ff1cc0d2a91a281eb067406d7d1056c11c9d`
 
 ### Two modes
 - **Temporary (`try`, then `end`): gone after power-off.** tinkerglass is loaded into a RAM disk only. ANALOG shows in

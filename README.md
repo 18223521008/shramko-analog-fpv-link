@@ -49,7 +49,7 @@ the app's next release ([PR #301](https://github.com/AndriiShramko/shramko-goggl
 
 **Goggles on firmware 01.00.1600: analog in the goggles' own menu (v0.5.0-alpha, 13 December):**
 [analog-v0.5.0-alpha.zip](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/download/v0.5.0-alpha/analog-v0.5.0-alpha.zip)
-(alpha, bench only — sha256 `ZIP_SHA`). Both modes: `try` (gone after power-off) and `install` (stays in the goggles,
+(alpha, bench only — sha256 `06f313e24e2e4e1b84d768f5bd36ff1cc0d2a91a281eb067406d7d1056c11c9d`). Both modes: `try` (gone after power-off) and `install` (stays in the goggles,
 pick ANALOG or your O4 in *Status > Switch*). Checked on our Goggles 3 across a power-off and on. Steps, what it
 writes and how to undo it: [release/v0.5/README.md](release/v0.5/README.md). Do not update your firmware for this:
 on 01.00.1400 use v0.4.1 above.
