@@ -48,6 +48,9 @@ came back and there were no new crash dumps. That is one drone, one channel, one
 
 ## Run it
 
+**Close DJI Assistant 2 first, and never start analog while the goggles are updating firmware.** Shramko Goggles
+Link, which these programs run, closes DJI Assistant 2 by force; that can cut an update off.
+
 1. Download `analog-v0.4.1-alpha.zip` from
    [the release](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/tag/v0.4.1-alpha), check the
    SHA-256 shown there, unzip it. Open Git Bash in the folder `analog-v0.4.1-alpha/v0.4`.
