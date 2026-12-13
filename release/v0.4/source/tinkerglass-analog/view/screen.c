@@ -256,6 +256,19 @@ int screen_start(void) {
     return r ? -1 : 0;
 }
 
+#ifdef SHRAMKO_STANDALONE
+/* Shramko v0.4 patch: tinkerglass's hub hides DJI's GUI (gfx0, plane 5, opaque home screen) from inside dji_glasses;
+ * only the plane's owner may change its blending (the driver refuses it from here, 2026-12-13). analog_v04.sh runs
+ * dji_glasses with libshramko_gui.so (source/gui_hide, adapted from tinkerglass display.c), which hides the GUI while
+ * this file exists. */
+#define GUI_HIDE_FILE "/data/local/tmp/shramko-v04/run/gui_hide"
+static void gui_set(int hide) {
+    if (hide) { int fd = open(GUI_HIDE_FILE, O_WRONLY | O_CREAT | O_CLOEXEC, 0644); if (fd >= 0) close(fd); }
+    else unlink(GUI_HIDE_FILE);
+    fprintf(stderr, "screen: DJI GUI %s\n", hide ? "hide requested" : "stock requested");
+}
+#endif
+
 int screen_open(int w, int h, int (*wait)(void)) {
     S.width = w;
     if (load() < 0 || make_buffers(w, h) < 0) return -1;
@@ -278,6 +291,9 @@ int screen_open(int w, int h, int (*wait)(void)) {
     if ((r = H.blending_set(S.disp, S.plane, &b)) || (r = H.on_frame_cycle(S.disp, S.plane, on_pop, NULL))) {
         fprintf(stderr, "screen: plane setup: %d\n", r); return -1;
     }
+#ifdef SHRAMKO_STANDALONE
+    gui_set(1);
+#endif
     timing_open();
     return 0;
 }
@@ -339,6 +355,9 @@ void screen_stats(screen_stats_t *s) {
 void screen_close(void) {
     if (S.disp) {
         if (S.h && mode_set(S.mode)) fprintf(stderr, "screen: the panel keeps our timing\n");
+#ifdef SHRAMKO_STANDALONE
+        gui_set(0);
+#endif
         if (S.plane >= 0) H.release_plane(S.disp, S.plane);
         H.display_close(S.dev, &S.disp);
     }
@@ -369,6 +388,7 @@ int screen_panel(void) {
         printf("panel: was MODE_OWN, set the panel's default: %d, mode now %u (get %d)\n", rc, m[0], g2);
         if (!rc && (g2 || m[0] == MODE_OWN)) rc = -1;
     } else printf("panel: not ours, untouched\n");
+    unlink(GUI_HIDE_FILE);             /* the stop path: DJI's GUI back, whatever a killed run left */
     H.display_close(S.dev, &S.disp);
     H.device_close(S.dev);
     S.disp = S.dev = NULL;

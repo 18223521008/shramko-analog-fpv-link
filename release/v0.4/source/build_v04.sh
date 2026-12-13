@@ -47,6 +47,14 @@ echo "analog_view NEEDED: $NEED"
 for n in $NEED; do case "$n" in libc.so|libdl.so|libm.so) ;; *) echo "analog_view needs $n: not allowed"; exit 1;; esac; done
 "$TB/llvm-readelf$X" -d "$OUT/analog_view" | grep -q TEXTREL && { echo "analog_view has text relocations"; exit 1; }
 
+# --- libshramko_gui.so (source/gui_hide: tinkerglass display.c's GUI hide, LD_PRELOADed into dji_glasses) ---
+# shellcheck disable=SC2086
+"$CC" --target=aarch64-linux-android28 $COMMON $MAP -fPIC -shared -fvisibility=hidden $LD -Qunused-arguments \
+  -o "$OUT/libshramko_gui.so" "$HERE/gui_hide/shramko_gui.c" -ldl 2>&1 | grep -v "^$" || true
+[ -f "$OUT/libshramko_gui.so" ] || { echo "libshramko_gui.so did not build"; exit 1; }
+"$TB/llvm-strip$X" --strip-unneeded "$OUT/libshramko_gui.so"
+"$TB/llvm-readelf$X" --dyn-syms "$OUT/libshramko_gui.so" | grep -q " duss_hal_display_push_frame$" || { echo "libshramko_gui.so does not export push_frame"; exit 1; }
+
 # --- radio_hook.bin (tinkerglass images recipe; unpatched source) ---
 "$CC" --target=armv7em-none-eabi -mcpu=cortex-m7 -mthumb -mfloat-abi=soft -O2 -ffreestanding -fno-builtin \
   -std=gnu11 -Wall -Wextra -Werror $MAP -c -o "$WORK/hook.o" "$SRC/hook/hook.c"
@@ -57,7 +65,7 @@ SZ=$(wc -c < "$OUT/radio_hook.bin" | tr -d ' ')
 echo "radio_hook.bin: $SZ bytes"
 
 # --- no build path inside ---
-for f in "$OUT/analog_view" "$OUT/radio_hook.bin"; do
+for f in "$OUT/analog_view" "$OUT/radio_hook.bin" "$OUT/libshramko_gui.so"; do
   if grep -aqiE 'C:[/\\]|/home/|/Users/|_tools|android-ndk' "$f"; then echo "$f carries a build-machine path"; exit 1; fi
 done
-(cd "$OUT" && sha256sum analog_view radio_hook.bin)
+(cd "$OUT" && sha256sum analog_view radio_hook.bin libshramko_gui.so)
