@@ -6,7 +6,7 @@ sees both, plus the analysis tool that reads such a clip. Issue [#37](https://gi
 task branch `task/latency-g2g`.
 
 **What this is not.** No number for the real system is published here. Everything below has been
-verified only on **synthetic clips with known delays** (see [Verification](#verification-synthetic-only)).
+verified only on **synthetic clips with known delays** (see [Verification](#8-verification-synthetic-only)).
 The real stand has not been filmed for this task; when it is, the clip is posted in the issue and
 run through the same tool. v0.3.1-alpha glass-to-glass latency is **not measured** by this
 document — the method exists so that it can be, honestly.
@@ -214,7 +214,10 @@ python -X utf8 -I security/scan_contribution.py --all
 ```
 
 Without an argument, `test_g2g_video.py` generates the fixtures itself into a temporary
-directory. Both suites end with `PASS (0 failed)`; the recovered delays and the holdout results
+directory and removes that directory when the run ends, on success and on failure alike; a
+directory passed as an argument is the caller's and is never removed. Set
+`G2G_KEEP_FIXTURES=1` to keep a generated directory for diagnosis (the path is printed).
+Both suites end with `PASS (0 failed)`; the recovered delays and the holdout results
 are summarised in `STATISTICAL-LIMITATIONS.md`.
 
 **Read the outcome as:** *the tool recovers known synthetic delays and refuses non-causal

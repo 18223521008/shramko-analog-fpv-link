@@ -75,6 +75,16 @@ EOF
   D=$(ls -d "$W"/r4/2*-dry 2> /dev/null | head -1); has "RESTORED" "$D/summary.txt" && ok "...whose summary says RESTORED" || bad "...whose summary says RESTORED"
   # the same tools, now the not-dry preflight cases (all stop before any start)
   T="$WW/t4"
+  # issue #90: the tests stand in for the ~60 MB Goggles Link installer with a 1-byte file; pin its
+  # SHA-256 in the test package's tools.json so Find-Setup accepts it as a verified installer.
+  XHASH=$(printf 'x' | "$PY" -c "import sys,hashlib;print(hashlib.sha256(sys.stdin.buffer.read()).hexdigest())")
+  "$PY" -X utf8 - "$P/_oneclick/tools.json" "$XHASH" << 'INJECT'
+import json, sys
+p, h = sys.argv[1], sys.argv[2]
+d = json.load(open(p, encoding="utf-8"))
+d.setdefault("goggles_link", {})["1.6.6"] = h
+json.dump(d, open(p, "w", encoding="utf-8"), indent=2)
+INJECT
   mkdir -p "$W/dl-empty"
   ANALOG_DOWNLOADS="$WW/dl-empty" ANALOG_TEST_NO_RUN=1 ps -AcceptRisk -NoPause -ToolsDir "$T" -RunsDir "$WW/r6" > "$W/o6.txt" 2>&1; RC=$?
   [ $RC -ne 0 ] && has "installer was not found" "$W/o6.txt" && ok "no Goggles Link installer: stops, nothing started" || bad "no Goggles Link installer: stops, nothing started"
@@ -88,6 +98,13 @@ EOF
   [ $RC -eq 0 ] && has "You did not accept" "$W/o9.txt" && ! has "TEST: everything is ready" "$W/o9.txt" && ok "an answer other than YES: nothing is done" || bad "an answer other than YES: nothing is done"
   printf 'YES\n' | ANALOG_DOWNLOADS="$WW/dl" ANALOG_TEST_USB=present ANALOG_TEST_NO_RUN=1 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$L" -NoPause -ToolsDir "$T" -RunsDir "$WW/r10" > "$W/o10.txt" 2>&1; RC=$?
   [ $RC -eq 0 ] && has "TEST: everything is ready" "$W/o10.txt" && ok "typing YES goes on to the start" || bad "typing YES goes on to the start"
+  # issue #90: the Goggles Link installer is pinned by SHA-256 — a pinned one is used, an unknown one is refused
+  mkdir -p "$W/dl-pinned"; printf 'x' > "$W/dl-pinned/ShramkoGogglesLink-Setup-1.6.6.exe"
+  ANALOG_DOWNLOADS="$WW/dl-pinned" ANALOG_TEST_USB=present ANALOG_TEST_NO_RUN=1 ps -AcceptRisk -NoPause -ToolsDir "$T" -RunsDir "$WW/r11" > "$W/o11.txt" 2>&1; RC=$?
+  [ $RC -eq 0 ] && has "Using: ShramkoGogglesLink-Setup-1.6.6.exe" "$W/o11.txt" && ! has "Ignoring" "$W/o11.txt" && ok "an installer whose SHA-256 is pinned is used" || bad "an installer whose SHA-256 is pinned is used"
+  mkdir -p "$W/dl-unknown"; printf 'not the pinned installer' > "$W/dl-unknown/ShramkoGogglesLink-Setup-1.6.6.exe"
+  ANALOG_DOWNLOADS="$WW/dl-unknown" ANALOG_TEST_USB=present ANALOG_TEST_NO_RUN=1 ps -AcceptRisk -NoPause -ToolsDir "$T" -RunsDir "$WW/r12" > "$W/o12.txt" 2>&1; RC=$?
+  [ $RC -ne 0 ] && has "Ignoring" "$W/o12.txt" && ! has "Using:" "$W/o12.txt" && ok "an installer whose SHA-256 is not pinned is refused" || bad "an installer whose SHA-256 is not pinned is refused"
 else
   skip "the cases that need TEST_DL (good download, dry run through the launcher, preflight stops)"
 fi

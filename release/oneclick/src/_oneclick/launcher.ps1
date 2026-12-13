@@ -198,8 +198,25 @@ $setup = ''
 if (-not $Dry) {
   Say ''
   Say 'Step 2 of 4: Shramko Goggles Link'
+  function Test-SetupVerified([string]$Path) {
+    # True when the installer's SHA-256 is one this package pins in tools.json (goggles_link), so the
+    # launcher only runs a Goggles Link installer it recognises. A tools.json without the map blocks
+    # nothing, which keeps the check exactly as strict as the data it is given.
+    if (-not $Manifest.goggles_link) { return $true }
+    $h = (Get-FileHash -Path $Path -Algorithm SHA256).Hash.ToLowerInvariant()
+    foreach ($prop in $Manifest.goggles_link.PSObject.Properties) {
+      if ([string]$prop.Value -and ([string]$prop.Value).ToLowerInvariant() -eq $h) { return $true }
+    }
+    return $false
+  }
   function Find-Setup {
-    if ($GogglesLinkSetup -and (Test-Path $GogglesLinkSetup)) { return (Resolve-Path $GogglesLinkSetup).Path }
+    if ($GogglesLinkSetup -and (Test-Path $GogglesLinkSetup)) {
+      $p = (Resolve-Path $GogglesLinkSetup).Path
+      if (-not (Test-SetupVerified $p)) {
+        Say ('  Note: ' + (Split-Path -Leaf $p) + ' is not one this package knows (its SHA-256 is not in tools.json). Using it because you asked; if the start is refused, download a current installer from the page.') 'Yellow'
+      }
+      return $p
+    }
     if ($env:ANALOG_GGL_SETUP -and (Test-Path $env:ANALOG_GGL_SETUP)) { return (Resolve-Path $env:ANALOG_GGL_SETUP).Path }
     $dirs = @((Join-Path $env:USERPROFILE 'Downloads'), $Root)
     try { $d = (New-Object -ComObject Shell.Application).NameSpace('shell:Downloads').Self.Path; if ($d) { $dirs += $d } } catch { }
@@ -207,9 +224,15 @@ if (-not $Dry) {
     $found = @()
     foreach ($d in $dirs) { if (Test-Path $d) { $found += Get-ChildItem -Path $d -Filter 'ShramkoGogglesLink-Setup-*.exe' -File -ErrorAction SilentlyContinue } }
     if (-not $found) { return '' }
-    $want = $found | Where-Object { $_.Name -like ('*' + $Manifest.tested_goggles_link + '*') } | Select-Object -First 1
+    $verified = @()
+    foreach ($f in $found) {
+      if (Test-SetupVerified $f.FullName) { $verified += $f }
+      else { Say ('  Ignoring ' + $f.Name + ': its SHA-256 is not in this package, so it is not run. Download a current Goggles Link installer from the page (an older or damaged file is not used).') 'Yellow' }
+    }
+    if (-not $verified) { return '' }
+    $want = $verified | Where-Object { $_.Name -like ('*' + $Manifest.tested_goggles_link + '*') } | Select-Object -First 1
     if ($want) { return $want.FullName }
-    return ($found | Sort-Object LastWriteTime -Descending | Select-Object -First 1).FullName
+    return ($verified | Sort-Object LastWriteTime -Descending | Select-Object -First 1).FullName
   }
   for ($i = 0; $i -lt 5; $i++) {
     $setup = Find-Setup

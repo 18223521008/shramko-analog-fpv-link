@@ -38,9 +38,14 @@ without the consent flag.
 
 ## Not signed, and how to say so honestly
 
-There is no `.exe`: a `.cmd` file starts a readable script, so the user (or an antivirus lab) can read everything.
-Windows SmartScreen may still say "Windows protected your PC" for a file from the internet: "More info" > "Run anyway".
-A `.cmd` cannot be Authenticode-signed. If a signed `.exe` is wanted later, the free path is
+The Windows package can be started two ways: `START-HERE-WINDOWS.cmd` (a readable script), or the single
+`Shramko-Analog-FPV-Link-oneclick-v0.3.1-alpha.exe` ([issue #98](https://github.com/AndriiShramko/shramko-analog-fpv-link/issues/98)) -
+the same `launcher.ps1` inside one double-clickable file. The .exe is built from this repo's source only
+(`build_oneclick_exe.py`, PyInstaller onefile): it unpacks the same readable scripts (`_oneclick/`, `_app/`) into a
+temp folder at run time and starts nothing beyond what `launcher.ps1` already does. The .cmd stays readable end to
+end for anyone who wants to check before running.
+Windows SmartScreen may still say "Windows protected your PC" for the .exe (and can for a downloaded .cmd too):
+"More info" > "Run anyway". Neither file is Authenticode-signed. If a signed `.exe` is wanted later, the free path is
 [SignPath Foundation](https://signpath.org/) for open-source projects; macOS needs an Apple Developer ID (99 USD a
 year), which this project has not bought. Until then `READ-ME-FIRST.txt` explains the warnings in plain words.
 
@@ -61,6 +66,8 @@ stated in the package. **Nobody has run the Mac files on a Mac.** The dry run is
 python -X utf8 -I release/oneclick/build_oneclick_zip.py <out-folder>      # reproducible: same bytes every time
 bash release/oneclick/test_oneclick.sh                                      # no goggles, no adb
 TEST_DL=<folder> bash release/oneclick/test_launcher_windows.sh             # Windows launcher, no goggles
+python -X utf8 -I release/oneclick/build_oneclick_exe.py <out-folder>       # the .exe (Windows, needs PyInstaller)
+bash release/oneclick/test_oneclick_exe_windows.sh                          # the .exe: no goggles, no network
 ```
 
 `TEST_PUBLISHED_ZIP=<analog-v0.3.1-alpha.zip>` makes the first test also compare `_app/` with the published release
@@ -97,7 +104,8 @@ _app/        release/v0.3.1 unchanged
 
 ## Release
 
-The zip and its `.sha256` are attached to the release. The release notes say what is not verified (the list above).
+The zip and its `.sha256` (and the .exe with its `.sha256`, once it is published) are attached to the release. The
+release notes say what is not verified (the list above).
 
 After the zip is uploaded, sign it: `python release/sign_manifest.py --zip <zip> --tag <tag> --min-ggl-version
 <version> --key <path to the Ed25519 private key seed, kept outside this repo>`. Upload the two files it writes,
