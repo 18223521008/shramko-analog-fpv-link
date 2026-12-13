@@ -1,4 +1,4 @@
-# v0.4.1-alpha, temporary mode: a colour analog picture in DJI Goggles 3, started from a PC
+# v0.4.2-alpha, temporary mode: a colour analog picture in DJI Goggles 3, started from a PC
 
 There are two modes. **The permanent mode** is the main way and is **in progress**: it lives in the goggles after you
 switch them off, and analog or DJI digital is chosen in the goggles' own menu (on firmware 01.00.1600 it is based on
@@ -13,6 +13,13 @@ The engine (radio hook, colour decoder, display writer) and the way DJI's screen
 [tinkerglass](https://github.com/tinkerglass-org/tinkerglass) by Zuim (AGPL-3.0). This release brings that engine to
 firmware 01.00.1400, started from a PC. See [NOTICE.md](NOTICE.md) and [source/PATCHES.md](source/PATCHES.md).
 
+**Close DJI Assistant 2 first.** Shramko Goggles Link closes it by force, and that once cut off a firmware update. The
+script refuses to start Goggles Link while DJI Assistant 2 runs (processes `DJI Assistant 2`, `DJIService`,
+`DJIBrowser`) and never closes it itself. If it is updating your goggles, let the update finish; do not start this
+during a firmware update.
+
+On Windows there is also a [one-click package](../oneclick-v0.4/README.md) of this version.
+
 ## What works and what does not
 
 | | State |
@@ -21,7 +28,7 @@ firmware 01.00.1400, started from a PC. See [NOTICE.md](NOTICE.md) and [source/P
 | Firmware 01.00.1400 (DJI Goggles 3 only) | the only firmware it runs on |
 | Choosing analog in the goggles' own menu | permanent mode, in progress |
 | Staying in the goggles after power-off | permanent mode, in progress |
-| Automatic channel scan | not in v0.4: you give the frequency (v0.3.1 scans, but its picture is grey) |
+| Automatic channel search (bands A B E F R) | new in 0.4.2, checked only against a stand-in for the goggles, not on real ones |
 | PAL camera | not tried with a drone |
 | Mac, Goggles 2, Integra, N3 | not supported |
 | Latency | not measured yet |
@@ -35,6 +42,7 @@ already adds analog to the goggles' Select Aircraft menu and needs no PC after t
 a clean colour picture in the goggles. The engine's own counters showed sync 100 %, noise 0 %, losses 0 %, 60 fields
 per second, signal −23 to −35 dB; a panel snapshot showed no shifted rows. After each run DJI's radio and stock screen
 came back and there were no new crash dumps. That is one drone, one channel, one pair of goggles, on a table.
+That was 0.4.1 with `--freq`. What 0.4.2 adds (the channel search, the faster stop) has not run on goggles yet.
 
 ## You need
 
@@ -44,21 +52,24 @@ came back and there were no new crash dumps. That is one drone, one channel, one
 - The [Shramko Goggles Link](https://drony-bydgoszcz.flyreelstudio.eu/en/dji-goggles/) installer for Windows, kept in
   your Downloads folder (1.6.6 to 1.7.0; tested with 1.6.6). It is only used to switch on service mode. The script
   runs it only if its SHA-256 is one it knows.
-- An analog drone camera and video transmitter, and its frequency in MHz.
+- An analog drone camera and video transmitter.
 
 ## Run it
 
-1. Download `analog-v0.4.1-alpha.zip` from
-   [the release](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/tag/v0.4.1-alpha), check the
-   SHA-256 shown there, unzip it. Open Git Bash in the folder `analog-v0.4.1-alpha/v0.4`.
+1. Download `analog-v0.4.2-alpha.zip` from
+   [the release](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/tag/v0.4.2-alpha), check the
+   SHA-256 shown there, unzip it. Open Git Bash in the folder `analog-v0.4.2-alpha/v0.4`.
 2. If `adb` is not on your PATH, tell the script where it is:
    `export ANALOG_ADB=/c/platform-tools/adb.exe`
-3. Switch the goggles on, connect them to the PC, wait for the DJI screen. Switch the drone on.
-4. Start, with your frequency:
+3. Switch the goggles on, connect them to the PC, wait for the DJI screen. Switch the drone and its video transmitter
+   on **before** the start (the channel is searched for once).
+4. Start:
 
    ```bash
-   bash analog_v04.sh start --accept-risk --freq 5658 --seconds 600
+   bash analog_v04.sh start --accept-risk --seconds 600
    ```
+
+   It searches the bands A B E F R for your transmitter. To skip the search give the frequency: `--freq 5658`.
 
    Without `--accept-risk` it prints the risk notice and does nothing. `--seconds` is how long the picture runs
    (default 60, at most 3600). The first minute or two is preparation.
@@ -69,14 +80,15 @@ came back and there were no new crash dumps. That is one drone, one channel, one
 
 Common race-band frequencies: R1 5658, R2 5695, R3 5732, R4 5769, R5 5806, R6 5843, R7 5880, R8 5917. F4 is 5800.
 
-The script exits with 0 after `RESTORED`, with 5 if the restore failed, and with another code when it refused to
-start. Changed since 0.4.0: these exit codes, and the files may be replaced while it runs without breaking the run.
+Exit codes: 0 after `RESTORED` (also after Ctrl+C or `kill -TERM`), 2 no video found, 3 refused, 5 the restore failed.
+Changed since 0.4.1: `--freq` is optional, and a stop is acted on at once, also during the radio hook and the search.
 
 ## If something goes wrong
 
 - **Nothing it changes survives a power-off.** If in doubt, switch the goggles off and on.
 - The window was closed in the middle: run `bash analog_v04.sh stop`. If it says another session holds a lock and
   none runs, delete the folder it names and run `stop` again.
+- "NO VIDEO on any channel": the transmitter must be on before the start and the camera set to NTSC.
 - "video plane: DJI still feeds it": if the goggles show their camera view, double-tap once; if they show a blue live
   view, switch them off and on, then start again.
 - `REFUSED:` means it stopped before going further; the line says why.
