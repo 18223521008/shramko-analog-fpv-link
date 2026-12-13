@@ -14,14 +14,17 @@ FPV simulator. It is an independent, unofficial project — not made, endorsed o
 
 ## Two modes
 
-- **Permanent mode: the main way, in progress.** The menu install on firmware 01.00.1600: it lives in the goggles after
-  you switch them off, and you switch between analog and DJI digital in the goggles' own menu. It is based on
-  [tinkerglass](https://github.com/tinkerglass-org/tinkerglass)'s install, which already does this.
+- **Permanent mode, firmware 01.00.1600 ([v0.5.0-alpha](release/v0.5/README.md)).** ANALOG becomes one more aircraft
+  in the goggles' own *Select Aircraft* list and stays there after you switch them off; you switch between analog and
+  DJI digital in the goggles. It installs [tinkerglass](https://github.com/tinkerglass-org/tinkerglass) by Zuim with
+  its analog mod by MacieGx (AGPL-3.0) from a pinned, unmodified bundle, backs up the two start files first, and
+  `remove` takes it all off.
 - **Temporary mode.** For anyone who is afraid for their goggles: everything is wiped when you switch them off, and
   nothing stays in them.
   - Firmware 01.00.1400: from a Windows PC ([v0.4.1-alpha](https://github.com/AndriiShramko/shramko-analog-fpv-link/blob/v0.4.1-alpha/release/v0.4/README.md), a pre-release; the changed
     launcher has not yet been run on goggles).
-  - Firmware 01.00.1600: a session that lives only in RAM, coming in Shramko Goggles Link.
+  - Firmware 01.00.1600: the same ANALOG entry loaded into the goggles' memory only (`try` in
+    [v0.5.0-alpha](release/v0.5/README.md)); after a power-off nothing of it runs or starts.
 
 ## Download
 
@@ -44,8 +47,12 @@ It has **not yet been run on goggles**: [how to test it](https://github.com/Andr
 and press its "Analog receiver" button — it runs this same package for you, from inside the app. That button ships with
 the app's next release ([PR #301](https://github.com/AndriiShramko/shramko-goggles-link/pull/301), not out yet).
 
-**Goggles on firmware 01.00.1600?** [tinkerglass](https://github.com/tinkerglass-org/tinkerglass) already adds analog
-to the goggles' own Select Aircraft menu, with no PC after the install. Our v0.4.1 runs tinkerglass's engine on 01.00.1400.
+**Goggles on firmware 01.00.1600: analog in the goggles' own menu (v0.5.0-alpha, 13 December):**
+[analog-v0.5.0-alpha.zip](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/download/v0.5.0-alpha/analog-v0.5.0-alpha.zip)
+(alpha, bench only — sha256 `06f313e24e2e4e1b84d768f5bd36ff1cc0d2a91a281eb067406d7d1056c11c9d`). Both modes: `try` (gone after power-off) and `install` (stays in the goggles,
+pick ANALOG or your O4 in *Status > Switch*). Checked on our Goggles 3 across a power-off and on. Steps, what it
+writes and how to undo it: [release/v0.5/README.md](release/v0.5/README.md). Do not update your firmware for this:
+on 01.00.1400 use v0.4.1 above.
 
 **Mac:** the dry run works today, in Terminal: `bash analog_start.sh --dry` (no goggles needed). A live run on a Mac
 isn't supported yet — see [#29](https://github.com/AndriiShramko/shramko-analog-fpv-link/issues/29) if you'd like to help.
@@ -101,7 +108,8 @@ That's all. And if you'd rather:
 > **Status, 2026-12-13: [v0.4.1-alpha](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/tag/v0.4.1-alpha) shows a drone camera's analog picture in colour inside DJI
 > Goggles 3, received by the goggles' own radio.** This is the temporary mode: started from a Windows PC, firmware 01.00.1400. In the test with a
 > drone on R1 (NTSC) the picture was clean: sync 100 %, noise 0 %. **In progress:** the permanent mode, with analog in the goggles'
-> own menu, on firmware 01.00.1600. **Not yet:** an automatic channel scan. The latency is not measured, so do not fly with it.
+> own menu, on firmware 01.00.1600: since 13 December in [v0.5.0-alpha](release/v0.5/README.md) (tinkerglass's install, our
+start, backup and removal checks; it survived a power-off and on). **Not yet:** an automatic channel scan. The latency is not measured, so do not fly with it.
 > **[Try it and test it](#try-it-and-test-it)** · What works and what does not:
 > **[docs/KNOWLEDGE.md](docs/KNOWLEDGE.md)** · The running log: [docs/STATUS.md](docs/STATUS.md).
 >
@@ -189,7 +197,8 @@ Full list with numbers and dead ends: **[docs/KNOWLEDGE.md](docs/KNOWLEDGE.md)**
 - **Bands on fast turns:** about 18 % of the rows are not refreshed in a field, so on a fast pan the screen splits into
   horizontal bands that lag. [#58](https://github.com/AndriiShramko/shramko-analog-fpv-link/issues/58).
 - **Black-and-white** in v0.3.1 and in the one-click package (v0.4 has colour).
-- **The permanent mode is not ready yet:** every released version is the temporary mode, started from a PC.
+- **The permanent mode is on 01.00.1600 only** ([v0.5.0-alpha](release/v0.5/README.md)); on 01.00.1400 every released
+  version is the temporary mode, started from a PC.
 - **Range:** the gain is fixed at 0, tested up to 5 m. Far away you may need `--gain` higher; an automatic gain is
   planned.
 - **Lost lines:** about 9000 of NTSC's 15734 lines per second reach the screen.
@@ -293,6 +302,7 @@ we adopted the OpenDJI method, is in [docs/FEASIBILITY.md](docs/FEASIBILITY.md).
 |---|---|
 | [`docs/KNOWLEDGE.md`](docs/KNOWLEDGE.md) | What works, what is a dead end and what is open, with numbers. Read before you start. |
 | [`docs/STATUS.md`](docs/STATUS.md) | What was done, when, with evidence; what is next. |
+| [`release/v0.5/`](release/v0.5/README.md) | Firmware 01.00.1600: ANALOG in the goggles' own menu, Temporary (`try`) and Permanent (`install`), with the code that runs it and tinkerglass's pinned bundle and licences. |
 | [`release/v0.4/`](release/v0.4/README.md) | Colour, started from a PC, with its full source (v0.4.2, not yet run on goggles). |
 | [`release/v0.3.1/`](release/v0.3.1/README.md) | The previous version (black-and-white), and the start-up and restore code v0.4 uses. |
 | [`docs/contribute/`](docs/contribute/README.md) | Tasks by level (light, medium, heavy, pro), prompts for your AI assistant, how to send work, safety rules. |

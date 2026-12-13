@@ -8,7 +8,20 @@ work in progress lives on the branch
 and a glass-to-glass latency of at most 20 ms (ideally under 10 ms, 5 ms as the dream). The goggles must stay
 usable: everything we run on them is volatile or reversible.
 
-## Now (2026-12-13): v0.4.1-alpha, a colour picture started from a PC
+## Now (2026-12-13): v0.5.0-alpha, analog in the goggles' own menu on 01.00.1600
+
+- **Released:** [v0.5.0-alpha](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/tag/v0.5.0-alpha) ([release README](../release/v0.5/README.md)):
+  ANALOG in *Select Aircraft* on firmware 01.00.1600, two modes. Temporary (`try`): tinkerglass in a RAM disk, nothing
+  of it starts after a power-off. Permanent (`install`): tinkerglass installed, starts at every power-on, `remove`
+  takes it off. tinkerglass by Zuim, analog mod by MacieGx, AGPL-3.0, pinned bundle `f5042f0`. The code that runs it is
+  Shramko Goggles Link's analog menu module ([PR #344](https://github.com/AndriiShramko/shramko-goggles-link/pull/344)).
+- **Evidence (DJI Goggles 3, 01.00.1600, 13 December, panel snapshots and adb reads):** Permanent installed with this package, then a real power-off and on: it started by itself (status `on_at_power_on`, start file present, SELinux permissive, adb there without service mode). `remove` on that boot deleted the start file and `/data/tinkerglass`; the start files were stock again. The version that was running stays in `/vendor/tinkerglass` with no start file until the next power-off (it never starts again), and until then `try` and `install` refuse, as they should. Same boot before that: try, end, install, the refusals over Permanent, remove: all as expected.
+- **Safety:** install only on clean goggles; a SHA-256 copy of the two start files first; `remove`, `end` and
+  `boot-off` work on any firmware; the removal checks the start files every time. An independent safety review held
+  the first version; all its findings were fixed and the re-check passed.
+- **Not done:** the BACK skip at power-on (tinkerglass' code has it) was not tried; latency not measured.
+
+## Earlier the same day: v0.4.1-alpha, a colour picture started from a PC
 
 - **Released:** [v0.4.1-alpha](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/tag/v0.4.1-alpha) (alpha, bench) ([release README](../release/v0.4/README.md)):
   tinkerglass's analog engine (AGPL-3.0) on firmware 01.00.1400, inside the v0.3.1 start-up and restore code.
