@@ -19,7 +19,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 APP=$(cd "$HERE/../_app/v0.4" && pwd) || exit 1
 RUNS=${ANALOG_RUNS:-$HOME/shramko-analog-runs}
 PYBIN=${ANALOG_PYTHON:-python3}
-REPORT_ISSUE="https://github.com/AndriiShramko/shramko-analog-fpv-link/issues/57"
+REPORT_ISSUE="https://github.com/AndriiShramko/shramko-analog-fpv-link/issues/134"
 mkdir -p "$RUNS" || { echo "Cannot create $RUNS"; exit 1; }
 MODE=${1:-start}; [ $# -gt 0 ] && shift
 STATE="$RUNS/last_run.state"

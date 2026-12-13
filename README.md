@@ -27,6 +27,9 @@ FPV simulator. It is an independent, unofficial project — not made, endorsed o
 (alpha, bench only — sha256 `551fe24c387e4173ad63f3de1268389d364f8834438354276bab4873e75d59b2`). Steps and limits:
 [release/v0.4/README.md](release/v0.4/README.md). You type a few commands in Git Bash and give your camera's frequency.
 
+**Testers with 01.00.1400 wanted:** a one-click package of the colour version, v0.4.2-alpha, is out as a test build.
+It has **not yet been run on goggles**: [how to test it](https://github.com/AndriiShramko/shramko-analog-fpv-link/issues/134).
+
 **Temporary mode, one click on Windows (black-and-white, v0.3.1):** [download the zip](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/latest/download/Shramko-Analog-FPV-Link-oneclick-v0.3.1-alpha.zip)
 (alpha, bench only — sha256 `9198c795008b288470b5d296d4908bb473a560d2c83a6346d66b5bd1bd1200d9`), unzip it, double-click
 `START-HERE-WINDOWS.cmd`, answer its plain-words questions. A live run needs DJI Goggles 3 on USB; the dry run needs none.

@@ -64,7 +64,7 @@ If something goes wrong
   - If the status window was closed or the PC went to sleep during a run: start the launcher again, or run
     START-HERE-WINDOWS.cmd -StopOnly. Switching the goggles off and on also undoes everything.
   - After every run a zip with the logs is made (user name, serial numbers and MAC addresses are masked).
-    Please attach it to https://github.com/AndriiShramko/shramko-analog-fpv-link/issues/57 and say which camera and
+    Please attach it to https://github.com/AndriiShramko/shramko-analog-fpv-link/issues/134 and say which camera and
     transmitter you used and what you saw. Look into the zip first: it is plain text.
 
 The engine (radio hook, colour decoder, display writer) and the way DJI's screen is hidden come from tinkerglass
