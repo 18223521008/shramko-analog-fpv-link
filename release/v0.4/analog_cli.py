@@ -23,8 +23,10 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -186,12 +188,25 @@ def bring_up_adb(run, adb, ggl_setup):
                       'or pass --ggl-setup' % GGL_PAGE, code='needs_service_mode')
     run.say('Shramko Goggles Link: turning on service mode until the goggles are switched off (up to 10 min)')
     log = (run.dir / 'goggles_link.txt') if run.dir else None
+    # An installer in Downloads can be swapped between its SHA-256 check and its start (same user): run a private
+    # copy whose hash is checked once more, so what runs is what was verified (#140, point 3).
+    fd, tmp = tempfile.mkstemp(prefix='ShramkoGogglesLink-Setup-', suffix='.exe')
     try:
+        with os.fdopen(fd, 'wb') as out, open(setup, 'rb') as src:
+            shutil.copyfileobj(src, out)
+        if sha256_file(tmp) not in GGL_SHAS:
+            raise Refused('the Shramko Goggles Link installer changed while it was being copied; try again',
+                          code='needs_service_mode')
         with open(log or os.devnull, 'w', encoding='utf-8') as f:
-            subprocess.run([str(setup), '--cli', '--scan-report', '--no-update-check'], stdout=f,
+            subprocess.run([tmp, '--cli', '--scan-report', '--no-update-check'], stdout=f,
                            stderr=subprocess.STDOUT, timeout=600)
     except (OSError, subprocess.SubprocessError) as e:
         raise Refused('Shramko Goggles Link could not turn on service mode (%s)' % e, code='needs_service_mode')
+    finally:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
     t0 = time.time()
     while time.time() - t0 < 180:
         devs = adb_devices(adb) or []
@@ -256,6 +271,18 @@ def free_lock(lock):
         lock.rmdir()
     except OSError:
         pass
+
+
+def default_lock():
+    """The lock folder. On Windows this and the one-click's Git Bash scripts both use %TMP%; on POSIX a lock in
+    shared /tmp could be held by another local user, so the name carries the uid (#140, point 3). The session is
+    started with ANALOG_LOCK set to this, so the start script uses the same folder."""
+    base = os.environ.get('TMP') or os.environ.get('TEMP')
+    if base:
+        return os.path.join(base, 'shramko-analog-goggles.lock')
+    uid = getattr(os, 'getuid', lambda: -1)()
+    name = 'shramko-analog-goggles-%d.lock' % uid if uid >= 0 else 'shramko-analog-goggles.lock'
+    return os.path.join('/tmp', name)
 
 
 def tools_dir():
@@ -430,9 +457,7 @@ def main(argv=None):
     ap.add_argument('--ggl-setup', default=os.environ.get('ANALOG_GGL_SETUP'))
     ap.add_argument('--minutes', type=int, default=5)
     ap.add_argument('--out')
-    ap.add_argument('--lock', default=os.environ.get('ANALOG_LOCK') or
-                    os.path.join(os.environ.get('TMP') or os.environ.get('TEMP') or '/tmp',
-                                 'shramko-analog-goggles.lock'))
+    ap.add_argument('--lock', default=os.environ.get('ANALOG_LOCK') or default_lock())
     ap.add_argument('--serial')
     ap.add_argument('--expect-device')
     ap.add_argument('--expect-incremental')
