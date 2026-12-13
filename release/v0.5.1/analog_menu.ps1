@@ -46,6 +46,12 @@ if ($Verbs -notcontains $Verb) {
   Write-Host ('Usage: analog_menu.ps1 <' + ($Verbs -join '|') + '> [-AcceptRisk] [-Json]. Read README.md first.')
   exit 64
 }
+# Windows PowerShell 5.1 passes embedded quotes to python as they are: a value with a quote could add arguments of its
+# own (an adb serial shown by a crafted USB device, say). So every value is checked here, before it reaches python.
+if ($ExpectDevice -and $ExpectDevice -notmatch '^[A-Za-z0-9._:][A-Za-z0-9._:-]{0,63}$') { Fail '-ExpectDevice: 1 to 64 of A-Z a-z 0-9 . _ : -, not starting with -' 64 }
+if ($ExpectIncremental -and $ExpectIncremental -notmatch '^[0-9]{1,12}$') { Fail '-ExpectIncremental: 1 to 12 digits' 64 }
+if ($Label -and $Label -notmatch '^[A-Za-z0-9._-]{1,40}$') { Fail '-Label: 1 to 40 of A-Z a-z 0-9 . _ -' 64 }
+if ($GogglesLinkSetup -and ($GogglesLinkSetup.Contains('"') -or -not (Test-Path -LiteralPath $GogglesLinkSetup -PathType Leaf))) { Fail '-GogglesLinkSetup: the path of an existing installer file' 64 }
 if (-not [Environment]::Is64BitOperatingSystem) { Fail 'This needs 64-bit Windows 10 or 11.' }
 if (-not $ToolsDir) { $ToolsDir = Join-Path $env:LOCALAPPDATA 'ShramkoAnalogFPVLink\tools' }
 $Cache = Join-Path $ToolsDir 'downloads'

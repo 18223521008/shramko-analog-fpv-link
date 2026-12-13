@@ -25,7 +25,7 @@ def make_zip(members):
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, 'w') as z:
         for name, data in members.items():
-            z.writestr(name, data)
+            z.writestr(zipfile.ZipInfo(name, (1980, 1, 1, 0, 0, 0)), data)    # fixed time: the same bytes every call
     return buf.getvalue()
 
 
@@ -119,6 +119,13 @@ def test_all_withdrawn_firmware_allowed():
     cl.validate(d)
 
 
+def test_seen_serial_is_the_floor(key):
+    """A caller that passes what it saw but forgets min_serial still never goes back to an older channel."""
+    body = cl.dump(base_doc())
+    with pytest.raises(cl.ChannelError, match='lower'):
+        cl.verify_bytes(body, key.sign(cl.DOMAIN + body), seen=(base_doc()['serial'] + 1, '0' * 64))
+
+
 def test_lower_serial_refused(key):
     body = cl.dump(base_doc())
     with pytest.raises(cl.ChannelError, match='lower'):
@@ -161,6 +168,15 @@ def v16(doc):
     (lambda d: v16(d).update(writes=['data/tinkerglass/']), 'writes'),
     (lambda d: v16(d).update(writes=['/vendor/tinkerglass/', '/data/tinkerglass/']), 'writes'),
     (lambda d: v16(d).update(writes=['/data//x']), 'writes'),
+    (lambda d: v16(d).update(headline='a\u202eb'), 'headline'),          # text-direction mark
+    (lambda d: v16(d).update(status_text='a\nb'), 'status_text'),
+    (lambda d: v16(d).update(limits=['a\tb']), 'limits'),
+    (lambda d: v16(d).update(headline='a\ud800'), 'headline'),           # lone surrogate
+    (lambda d: v16(d).update(headline='a\x85b'), 'headline'),            # C1 control
+    (lambda d: v16(d).update(modes=[{'x': 1}]), 'wrong type'),
+    (lambda d: v16(d)['entry'].update(kind=['python']), 'wrong type'),
+    (lambda d: d['firmwares'][0].update(name=['x']), 'name|wrong type'),
+    (lambda d: v16(d)['entry'].update(path='ANALOG~1/x.py'), 'entry'),
 ])
 def test_rules(change, match):
     d = copy.deepcopy(base_doc())
@@ -187,6 +203,9 @@ def test_zip_ok():
     ({'pkg/nul.txt': 'x', 'pkg/run.py': 'x'}, 'pkg/run.py', 'unsafe'),
     ({'pkg/x./y.txt': 'x', 'pkg/run.py': 'x'}, 'pkg/run.py', 'unsafe'),
     ({'pkg/RUN.py': 'x', 'pkg/run.py': 'x'}, 'pkg/run.py', 'twice'),
+    ({'PKG~1/run.py': 'x', 'pkg/run.py': 'x'}, 'pkg/run.py', 'unsafe'),        # 8.3 alias of another folder
+    ({'pkg/COM\u00b9.txt': 'x', 'pkg/run.py': 'x'}, 'pkg/run.py', 'unsafe'),   # a device on Windows
+    ({'pkg/a<b': 'x', 'pkg/run.py': 'x'}, 'pkg/run.py', 'unsafe'),
 ])
 def test_zip_bad(members, entry, match):
     data = make_zip(members)

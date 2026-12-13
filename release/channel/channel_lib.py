@@ -50,8 +50,9 @@ def _need(cond, text):
 
 
 def _text(v, cap, where):
-    _need(isinstance(v, str) and 0 < len(v) <= cap and not re.search(r'[\x00-\x08\x0b-\x1f\x7f]', v),
-          '%s: text of 1 to %d characters without control characters' % (where, cap))
+    # printable ASCII only: no line breaks, tabs, text-direction marks or lone surrogates a panel could be fooled by
+    _need(isinstance(v, str) and 0 < len(v) <= cap and re.fullmatch(r'[\x20-\x7e]+', v) is not None,
+          '%s: text of 1 to %d printable ASCII characters' % (where, cap))
 
 
 WIN_DEVICES = {'con', 'prn', 'aux', 'nul', 'conin$', 'conout$'} | {'%s%d' % (d, i) for d in ('com', 'lpt')
@@ -61,7 +62,10 @@ WIN_DEVICES = {'con', 'prn', 'aux', 'nul', 'conin$', 'conout$'} | {'%s%d' % (d, 
 def _safe_rel(path):
     """A relative path that unpacks inside its folder on Windows and Linux alike: no absolute path, drive, backslash,
     '.' or '..', no part ending in a dot or space (Windows drops them), no device name (CON, NUL, COM1, ...)."""
-    if not (isinstance(path, str) and path and not path.startswith('/') and '\\' not in path and ':' not in path):
+    # ASCII only (COM\u00b9 is a device on Windows too), no ~ (8.3 names such as ANALOG~1 alias another folder),
+    # none of the characters Windows refuses in a name
+    if not (isinstance(path, str) and path and path.isascii() and not path.startswith('/')
+            and not re.search(r'[\\:<>"|?*~\x00-\x1f\x7f]', path)):
         return False
     for part in path.split('/'):
         if part in ('', '.', '..') or part[-1] in '. ' or part.split('.')[0].strip().lower() in WIN_DEVICES:
@@ -88,7 +92,15 @@ def _goggles_path_ok(x):
 
 
 def validate(doc):
-    """Every rule of contract 1 on a parsed channel. Raises ChannelError with the first broken rule."""
+    """Every rule of contract 1 on a parsed channel. Raises ChannelError with the first broken rule (a value of the
+    wrong type too, never another exception)."""
+    try:
+        _validate(doc)
+    except (TypeError, KeyError, AttributeError, IndexError) as e:
+        raise ChannelError('a value of the wrong type or shape: %s' % e) from None
+
+
+def _validate(doc):
     _need(isinstance(doc, dict), 'the channel is not a JSON object')
     _need(set(doc) == TOP_KEYS, 'top-level keys must be exactly %s' % sorted(TOP_KEYS))
     _need(doc['type'] == TYPE, 'type must be %s' % TYPE)
@@ -203,6 +215,7 @@ def verify_bytes(data, sig, trusted=None, min_serial=0, seen=None):
           'signed by %s, which may not publish a Permanent version' % key)
     _need(dump(doc) == bytes(data), 'signed but not in the canonical form (keys sorted, one-space indent, ASCII)')
     if seen:
+        min_serial = max(min_serial, seen[0])     # what was seen is the floor, whether or not the caller says so
         _need(doc['serial'] != seen[0] or hashlib.sha256(bytes(data)).hexdigest() == seen[1],
               'serial %d was seen before with other bytes' % doc['serial'])
     _need(doc['serial'] >= min_serial, 'serial %d is lower than %d seen before: an old channel' % (doc['serial'],

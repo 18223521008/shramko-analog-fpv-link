@@ -29,6 +29,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from contextlib import redirect_stdout
 from pathlib import Path
@@ -65,6 +66,8 @@ VERBS = {
                          'it; any program on this PC can then write files on the goggles; Shramko Goggles Link stops on '
                          'goggles in it).'),
 }
+SERIAL_RE = re.compile(r'[A-Za-z0-9._:][A-Za-z0-9._:-]{0,63}')      # an adb serial we pass on; never one that starts with '-'
+INCREMENTAL_RE = re.compile(r'[0-9]{1,12}')
 DJI_ASSISTANT = ('dji assistant 2.exe', 'djiservice.exe', 'djiservicecore.exe', 'djibrowser.exe')
 
 
@@ -97,6 +100,25 @@ def sha256_file(path):
         for chunk in iter(lambda: f.read(1 << 20), b''):
             h.update(chunk)
     return h.hexdigest()
+
+
+CODE_SUFFIXES = {'.py', '.pyc', '.pyo', '.pyd', '.pth', '.dll', '.so', '.exe', '.ps1', '.cmd', '.bat'}
+
+
+def unlisted_code(folder):
+    """Files Python or Windows could run that SHA256SUMS.txt does not list (a module dropped next to ours would be
+    imported). runs/ holds only our own logs; __pycache__ is never read (see run_menu)."""
+    sums = folder / 'SHA256SUMS.txt'
+    listed = {ln.split()[1].lstrip('*') for ln in sums.read_text(encoding='utf-8').splitlines()
+              if len(ln.split()) == 2} if sums.is_file() else set()
+    out = []
+    for p in folder.rglob('*'):
+        rel = p.relative_to(folder).as_posix()
+        parts = rel.split('/')
+        if (p.suffix.lower() in CODE_SUFFIXES and parts[0] != 'runs' and '__pycache__' not in parts
+                and rel not in listed and p.is_file()):
+            out.append(rel)
+    return sorted(out)
 
 
 def check_sums(folder):
@@ -169,9 +191,6 @@ def bring_up_adb(run, adb, ggl_setup, service_mode=True):
     if not service_mode:
         raise Refused('adb does not see the goggles: turn on service mode first; nothing was started',
                       code='needs_service_mode')
-    if assistant_open():
-        raise Refused('DJI Assistant 2 or its DJIService is running: close DJI Assistant 2 first; never start this '
-                      'during a firmware update')
     setup = pick_ggl_setup(ggl_setup)
     if setup is None:
         raise Refused('adb does not see the goggles, and no Shramko Goggles Link installer (1.6.6 to 1.7.0) with a '
@@ -194,7 +213,36 @@ def bring_up_adb(run, adb, ggl_setup, service_mode=True):
     raise Refused('no adb device 3 minutes after Shramko Goggles Link (see %s)' % log, code='needs_service_mode')
 
 
-def take_lock(lock, verb):
+def pid_alive(pid):
+    """True unless the process is surely gone. Never os.kill on Windows: there it ends the process."""
+    if pid <= 0:
+        return True
+    if os.name == 'nt':
+        import ctypes
+        from ctypes import wintypes
+        k32 = ctypes.WinDLL('kernel32', use_last_error=True)
+        k32.OpenProcess.restype = wintypes.HANDLE
+        k32.OpenProcess.argtypes = (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
+        k32.GetExitCodeProcess.argtypes = (wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD))
+        k32.CloseHandle.argtypes = (wintypes.HANDLE,)
+        h = k32.OpenProcess(0x1000, False, pid)         # PROCESS_QUERY_LIMITED_INFORMATION
+        if not h:
+            return ctypes.get_last_error() != 87        # 87: no such process; access denied means it runs
+        try:
+            code = wintypes.DWORD()
+            return not k32.GetExitCodeProcess(h, ctypes.byref(code)) or code.value == 259   # STILL_ACTIVE
+        finally:
+            k32.CloseHandle(h)
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except OSError:
+        return True
+    return True
+
+
+def take_lock(lock, verb, again=True):
     try:
         lock.mkdir(parents=False)
     except FileExistsError:
@@ -202,6 +250,10 @@ def take_lock(lock, verb):
             owner = (lock / 'owner').read_text(encoding='utf-8', errors='replace')[:90].strip()
         except OSError:
             owner = '?'
+        m = re.match(r'analog \S+ \S+, pid (\d+), ', owner)
+        if again and m and not pid_alive(int(m.group(1))):     # a CLI of ours that was killed: its lock is stale
+            free_lock(lock)
+            return take_lock(lock, verb, again=False)
         raise Refused('another session holds %s (%s); if none runs, delete that folder' % (lock, owner), code='busy')
     (lock / 'owner').write_text('analog %s %s, pid %d, %s\n' % (VERSION, verb, os.getpid(),
                                                                   time.strftime('%Y-%m-%d %H:%M:%S')), encoding='utf-8')
@@ -237,6 +289,12 @@ def power_fields(st, usb_config):
 
 def run_menu(run, argv):
     """analog_menu.main in this process; returns (rc, its result dict or None, the error line or '')."""
+    # The sums cover the .py files, not a .pyc Python would prefer when its recorded size and time match: write none
+    # into the package and look for them only in a folder that no longer exists.
+    sys.dont_write_bytecode = True
+    nopyc = tempfile.mkdtemp(prefix='shramko-analog-')
+    sys.pycache_prefix = nopyc
+    os.rmdir(nopyc)
     sys.path.insert(0, str(MENU_DIR))
     import analog_menu  # noqa: E402 - from menu/orchestrator, after the sums were checked
     said = []
@@ -246,7 +304,11 @@ def run_menu(run, argv):
         run.say(str(line))
     buf = io.StringIO()
     with redirect_stdout(buf):          # prints of the helpers it calls go to the log, never into the JSON line
-        rc = analog_menu.main(argv, out=out)
+        try:
+            rc = analog_menu.main(argv, out=out)
+        except SystemExit as e:         # its argparse: still one JSON line from us, never exit 2 (needs_risk)
+            out('analog_menu.py refused its arguments (%s)' % e.code)
+            rc = 1
     for ln in buf.getvalue().splitlines():
         run.say(ln)
     res = None
@@ -281,6 +343,14 @@ def main(argv=None):
         return 64 if e.code else 0
     if a.label and not re.fullmatch(r'[A-Za-z0-9._-]{1,40}', a.label):
         print('--label: 1 to 40 of A-Z a-z 0-9 . _ -', file=sys.stderr)
+        return 64
+    for name in ('serial', 'expect_device'):
+        v = getattr(a, name)
+        if v is not None and not SERIAL_RE.fullmatch(v):
+            print('--%s: 1 to 64 of A-Z a-z 0-9 . _ : -, not starting with -' % name.replace('_', '-'), file=sys.stderr)
+            return 64
+    if a.expect_incremental is not None and not INCREMENTAL_RE.fullmatch(a.expect_incremental):
+        print('--expect-incremental: 1 to 12 digits', file=sys.stderr)
         return 64
     verb = a.verb
     menu_cmd, done_text = VERBS[verb]
@@ -317,15 +387,22 @@ def main(argv=None):
     have_lock = False
     try:
         bad = check_sums(HERE) + ['menu/goggles-mods/dist-tinkerglass/' + n for n in check_sums(BUNDLE_DIR)]
+        bad += ['%s (not in the package)' % n for n in unlisted_code(HERE)]
         if bad:
             raise Refused('these files differ from the pinned SHA-256: %s; download the release again'
                           % ', '.join(bad[:5]), code='tampered')
         take_lock(lock, verb)
         have_lock = True
         run.say('Shramko Analog FPV Link %s: %s (run folder %s)' % (VERSION, verb, out_dir))
+        if verb != 'status' and assistant_open():     # whatever adb sees: never next to a DJI firmware update
+            raise Refused('DJI Assistant 2 or its DJIService is running: close DJI Assistant 2 first; never start this '
+                          'during a firmware update; nothing was changed')
         devs = bring_up_adb(run, a.adb, a.ggl_setup, service_mode=not a.no_service_mode)
         if len(devs) != 1:
             raise Refused('more than one adb device: leave only the DJI Goggles 3 connected')
+        if not SERIAL_RE.fullmatch(devs[0]):
+            raise Refused('the adb device has a serial number this program does not pass on: %r' % devs[0][:64],
+                          code='not_goggles3')
         if a.serial and devs[0] != a.serial:
             raise Refused('the adb device is %s, not %s' % (devs[0], a.serial), code='wrong_device')
         if a.expect_device and devs[0] != a.expect_device:
@@ -345,7 +422,7 @@ def main(argv=None):
             rc_u, cfg = adb_cmd(a.adb, '-s', devs[0], 'shell', 'ulimit -c 0; getprop sys.usb.config')
             usb, stock, needs = power_fields(st, cfg.strip() if rc_u == 0 else None)
             result.update(tinkerglass_usb=usb, stock_now=stock, needs_power_cycle=needs)
-        base = [menu_cmd, '--adb', a.adb, '--serial', devs[0],
+        base = [menu_cmd, '--adb', a.adb, '--serial=' + devs[0],
                 '--zip', str(BUNDLE_DIR / 'tinkerglass-0.3.0-dev-f5042f0.zip')]
         if verb == 'end':       # end only a Temporary (or what one left); a Permanent install is removed by remove
             rc, st, err = run_menu(run, ['status'] + base[1:])
@@ -365,6 +442,14 @@ def main(argv=None):
         if rc != 0:
             result.update(code='failed', text=err or 'analog_menu.py failed')
             run.say('FAILED: %s' % result['text'])
+            if verb != 'status':    # it may have reached the goggles: say where they are now (read-only)
+                try:
+                    rc2, st2, _ = run_menu(run, ['status'] + base[1:])
+                    if rc2 == 0 and isinstance(st2, dict):
+                        result['state'] = st2.get('state')
+                        settle(st2)
+                except Exception as e:  # noqa: BLE001 - the failure above is what this run reports
+                    run.say('status after the failure failed too: %s' % e)
             return finish(1)
         state = (res or {}).get('state')
         text = done_text or 'State of the goggles: %s.' % state

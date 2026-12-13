@@ -67,11 +67,17 @@ screen restarts, then the stock home comes back by itself.
 
 ## tinkerglass' USB mode and Shramko Goggles Link
 
-When the Permanent mode starts at power-on, tinkerglass switches the goggles' USB to its own layout (bcdDevice
-0x0540, its control and video interfaces next to ADB) for its web app and PC Display. Shramko Goggles Link stops on
-goggles in that layout, so the two do not fight over one USB. `usb-off` keeps that layout off from the next power-on:
-ANALOG stays in Select Aircraft and Goggles Link works with the goggles. `usb-on` turns it back on. Neither changes
-the USB of the current power-on. `status --json` reports it as `"tinkerglass_usb": {"now": ..., "at_power_on": ...}`.
+tinkerglass has its own USB mode for its web app and PC Display: when it is on, the Permanent mode's start at
+power-on switches the goggles' USB to tinkerglass' layout (bcdDevice 0x0540, its control and video interfaces next to
+ADB). In that layout any program on the PC can also write or delete files on the goggles (all but `/system` and
+`/vendor`) through tinkerglass' link, with no pairing, and Shramko Goggles Link stops on such goggles, so the two do
+not fight over one USB. **`install` leaves the mode off**: ANALOG stays in Select Aircraft and Goggles Link works with
+the goggles. `usb-on` turns it on from the next power-on, `usb-off` turns it off again; neither changes the USB of the
+current power-on. `status --json` reports it as `"tinkerglass_usb": {"now": ..., "at_power_on": ...}`.
+
+With the Permanent mode installed, Shramko Goggles Link 1.7.0 takes SELinux and the goggles' screen program for its
+own when it starts its PC screen mode. After you use it, switch the goggles off and on: ANALOG then works fully again.
+The next Goggles Link leaves both to tinkerglass.
 
 ## Checked on real goggles
 

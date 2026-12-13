@@ -18,10 +18,12 @@
      "headline": "ANALOG in the goggles' own Select Aircraft menu",
      "status_text": "Alpha. Temporary: ANALOG is in Select Aircraft until you switch the goggles off. Permanent: it is there after every power-on, and Remove takes it off. Checked on goggles with an analog drone.",
      "limits": [
-      "Alpha: for the bench and for testing, never fly with it.",
-      "Only DJI Goggles 3 on firmware 01.00.1600.",
-      "Latency is not measured yet.",
-      "Tested on one pair of goggles so far."
+      "Alpha: for the bench and for testing, never fly with it. Only DJI Goggles 3 on firmware 01.00.1600.",
+      "Permanent starts at every power-on of the goggles, until you remove it or turn its start off.",
+      "While it runs, SELinux on the goggles is permissive: Temporary until power-off, Permanent at every power-on.",
+      "Videos you record in analog mode get their timing fixed in place on the goggles' SD card.",
+      "After Shramko Goggles Link 1.7.0's PC screen mode, switch the goggles off and on to get ANALOG fully back.",
+      "Latency is not measured yet. Tested on one pair of goggles so far."
      ],
      "notes_url": "https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/tag/v0.5.1-alpha",
      "adb_version": "37.0.3-16887417",

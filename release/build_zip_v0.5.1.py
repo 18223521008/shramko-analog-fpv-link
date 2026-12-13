@@ -35,7 +35,7 @@ def main():
         print(__doc__)
         return 64
     entries = {}
-    for path in git("ls-files", "-z", "release/v0.5.1").decode("utf-8").split("\0"):
+    for path in git("ls-tree", "-r", "-z", "--name-only", "HEAD", "release/v0.5.1").decode("utf-8").split("\0"):
         if path:
             entries[path[len("release/"):]] = git("cat-file", "blob", f"HEAD:{path}")
     bad = []

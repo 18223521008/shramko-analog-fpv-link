@@ -82,9 +82,9 @@ A version has exactly these keys:
 | `zip_size`, `zip_sha256` | checked against the downloaded bytes before unpacking |
 | `entry` | `{"kind", "path", "protocol"}`, see below. `path` is from the zip's root and ends in `analog_cli.py` (menu-cli/1) or `_oneclick/launcher.ps1` (oneclick/1) |
 | `min_ggl_version` | the oldest Goggles Link that may run it, `1.7.1`, compared as numbers |
-| `headline` | up to 120 characters |
-| `status_text` | up to 300 characters |
-| `limits` | up to 6 lines of up to 200 characters |
+| `headline` | up to 120 printable ASCII characters (no line breaks, tabs or text-direction marks) |
+| `status_text` | up to 300 printable ASCII characters |
+| `limits` | up to 6 lines of up to 200 printable ASCII characters |
 | `notes_url` | starts with `https://github.com/AndriiShramko/shramko-analog-fpv-link/`, then a plain path (letters, digits, `._-/`, no `.` or `..` parts) and an optional `#anchor` |
 | `adb_version` | what `adb version` printed for the adb the version was tested with, e.g. `37.0.3-16887417`. The program shows Start only when its own adb prints the same |
 | `writes` | sorted list of 1 to 32 absolute paths on the goggles that the version writes, creates, renames, mounts over or deletes, across all its verbs (also `remove` and `tgd uninstall --purge`). A path ending in `/` is a folder and all under it; any other path is one file. The program runs a version only when every entry is inside its own allowed list. Kernel interfaces the version writes (SELinux mode, USB gadget, properties) are not storage and are named in `limits` and the release notes |
@@ -139,6 +139,9 @@ python -X utf8 analog_cli.py <verb> --json [--accept-risk] --adb <the program's 
   look in Downloads. Without it, a run by hand keeps the fallback described below.
 
 - `--expect-device` and `--expect-incremental`: the program passes the serial and firmware build it showed the user.
+  A serial is 1 to 64 of `A-Z a-z 0-9 . _ : -` and does not start with `-`, a build 1 to 12 digits; anything else exits 64 before any work, and a
+  device whose own serial is outside that set is refused with `not_goggles3`. `analog_menu.ps1` checks the same before
+  it starts Python, because Windows PowerShell 5.1 does not escape quotes inside arguments.
   The CLI refuses with `wrong_device` before any change when the one adb device is another one.
 - `--label`: 1 to 40 of `A-Z a-z 0-9 . _ -`. It goes into `label` in the result and into the run folder's name.
 
@@ -156,9 +159,13 @@ python -X utf8 analog_cli.py <verb> --json [--accept-risk] --adb <the program's 
 
   Every verb except `status` needs `--accept-risk`. The program passes it only after the user agreed in its window.
 - What the CLI checks before it works:
-  - its own `SHA256SUMS.txt` and the pinned tinkerglass bundle;
-  - the lock `%TMP%\shramko-analog-goggles.lock`;
-  - that DJI Assistant 2 is not running;
+  - its own `SHA256SUMS.txt` and the pinned tinkerglass bundle, and that the package holds no file Python or Windows
+    could run (`.py`, `.pyc`, `.pth`, `.dll`, `.exe`, `.ps1`, `.cmd`, ...) that `SHA256SUMS.txt` does not list, outside
+    `runs/` (`tampered`). It writes no `.pyc` into the package and never reads one from it. Keep your own files outside
+    the unpacked folder;
+  - the lock `%TMP%\shramko-analog-goggles.lock`. A lock left by a CLI of ours whose process is gone is taken over;
+    any other one answers `busy`;
+  - for every verb except `status`, that DJI Assistant 2 is not running, whatever adb sees;
   - that exactly one adb device is connected, that it is a Goggles 3, and that it is the expected one;
   - service mode: only when adb sees nothing and `--no-service-mode` is not given, through a Shramko Goggles Link
     installer 1.6.6 to 1.7.0 checked by SHA-256.
@@ -171,7 +178,7 @@ python -X utf8 analog_cli.py <verb> --json [--accept-risk] --adb <the program's 
     `turned_off`, `paused_after_failed_starts`, `firmware_changed` or `leftovers`.
     - `firmware_changed`: DJI firmware was updated after the install. tinkerglass then skips its start at every
       power-on, and `boot-on` does not help. The program offers `remove`, then `install`.
-  - After every verb that reached the goggles, the CLI reads their state again (read-only):
+  - After every verb that reached the goggles, the CLI reads their state again (read-only), after a `failed` one too:
     - `stock_now`: true when nothing of ours runs or is left right now, and the USB is DJI's.
     - `needs_power_cycle`: true when the goggles will settle to another state at the next power-on. Examples: a
       Temporary that still runs, a removed version still in memory, or a USB mode that changes at power-on. The

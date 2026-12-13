@@ -237,7 +237,8 @@ def test_install_turns_tinkerglass_usb_off(monkeypatch, tmp_path, usb_answer, fa
         '_need_menu': lambda adb: None, 'verify_bundle': lambda z: 'bundle',
         '_plan': lambda b, mods, fw, arm: {'dir': '/vendor/tinkerglass/x', 'files': []},
         '_permissive': lambda adb, log: None, 'tgd_status': lambda adb: next(status, {'installed': True}),
-        'leftovers': lambda adb: [], 'backup': lambda adb, d, log: None, 'sh': lambda adb, c, **k: '',
+        'leftovers': lambda adb: [], 'backup': lambda adb, d, log: None,
+        'sh': lambda adb, c, **k: 'STAGE_OK' if 'echo STAGE_OK' in c else '',
         '_upload': lambda adb, stage, p, tmp: None, '_wait_healthy': lambda adb, log: {'healthy': True},
         'is_healthy': lambda st: True, 'state_word': lambda st: 'on_at_power_on',
         'tgd_ok': lambda adb, args, binary=None, timeout=90: calls.append(args.split()[0]) or
@@ -254,4 +255,115 @@ def test_install_turns_tinkerglass_usb_off(monkeypatch, tmp_path, usb_answer, fa
             am._install('adb', None, True, str(tmp_path), None)
     else:
         assert am._install('adb', None, True, str(tmp_path), None)['ok']
-    assert calls[-1] == 'usb off' and calls[-2].startswith('settle') and calls[:2] == ['commit', 'start']
+    tail = ['usb off', 'disarm'] if fails else ['usb off']      # no start at power-on, so the link never opens
+    assert calls[-len(tail):] == tail and calls[-len(tail) - 1].startswith('settle')
+    assert calls[:2] == ['commit', 'start']
+
+
+
+def test_stage_without_goggles_word_uploads_nothing(monkeypatch):
+    """A symlink at /data/tinkerglass (or uploads) breaks the mkdir chain: no STAGE_OK, so nothing is uploaded."""
+    load_cli()
+    import analog_menu as am
+    seen = []
+    monkeypatch.setattr(am, 'sh', lambda adb, c, **k: seen.append(c) or '')
+    with pytest.raises(am.AnalogMenuError, match='could not be made safely'):
+        am._make_stage(None, '/data/tinkerglass', '/data/tinkerglass/uploads', '/data/tinkerglass/uploads/x')
+    assert len(seen) == 1 and seen[0].endswith('&& echo STAGE_OK')
+
+
+@pytest.mark.parametrize('flag, value', [
+    ('--expect-device', 'X1" --adb \\\\evil\\x.exe'), ('--expect-device', '-rf'), ('--serial', 'a b'),
+    ('--expect-incremental', '38460x'), ('--expect-incremental', '1' * 13)])
+def test_bad_device_values_are_usage(pkg, tmp_path, flag, value):
+    r = subprocess.run([sys.executable, '-X', 'utf8', str(pkg / 'analog_cli.py'), 'status', '--json',
+                        '--lock', str(tmp_path / 'lock'), flag + '=' + value], capture_output=True, text=True,
+                       timeout=60)
+    assert r.returncode == 64 and r.stdout.strip() == '' and not (tmp_path / 'lock').exists()
+
+
+@pytest.mark.skipif(sys.platform != 'win32', reason='the fake adb is a .cmd')
+@pytest.mark.parametrize('verb, refused', [('remove', True), ('install', True), ('status', False)])
+def test_assistant_checked_even_when_adb_sees_goggles(pkg, tmp_path, fake_adb, verb, refused):
+    """The program turns service mode on itself, so adb already lists the goggles: DJI Assistant 2 must still stop
+    every verb but status, before anything reaches the goggles."""
+    import os
+    cmd, py = fake_adb
+    tl = tmp_path / 'tasklist.txt'
+    tl.write_text('Image Name                     PID Session Name\nDJI Assistant 2.exe           1234 Console\n',
+                  encoding='utf-8')
+    env = dict(os.environ, ANALOG_TEST_TASKLIST=str(tl))
+    rc, o = run(pkg, verb, '--accept-risk', '--no-service-mode', '--adb', str(cmd), '--lock', str(tmp_path / 'lock'),
+                '--out', str(tmp_path / 'run'), '--expect-device', 'OTHER9', env=env)
+    if refused:
+        assert rc == 3 and o['code'] == 'refused' and 'DJI Assistant 2' in o['text'], o
+        assert not Path(str(py) + '.unexpected').exists()
+    else:   # status reads only; it goes on to the device check (and stops there on the serial)
+        assert o['code'] == 'wrong_device', o
+    assert not (tmp_path / 'lock').exists()
+
+
+def test_failed_verb_still_says_where_the_goggles_are(monkeypatch, tmp_path, capsys):
+    cli = load_cli()
+    monkeypatch.setattr(cli, 'check_sums', lambda f: [])
+    monkeypatch.setattr(cli, 'unlisted_code', lambda f: [])
+    monkeypatch.setattr(cli, 'assistant_open', lambda: False)
+    monkeypatch.setattr(cli, 'bring_up_adb', lambda run, adb, g, service_mode=True: ['SER1'])
+    answers = {'ro.product.device': 'e3t_zv902', 'incremental': '38460', 'sys.usb.config': 'mtp,adb'}
+    monkeypatch.setattr(cli, 'adb_cmd', lambda adb, *a, **k: next(((0, v) for w, v in answers.items() if w in a[-1]),
+                                                                    (1, '')))
+    seen = []
+
+    def run_menu(run, argv):
+        seen.append(argv[0])
+        if argv[0] != 'status':
+            return 1, None, "tinkerglass' own USB mode could not be turned off"
+        return 0, {'state': 'installed_not_at_power_on',
+                   'tgd': {'armed': False, 'usb': {'enabled': True, 'active': False}, 'session': {'running': True}}}, ''
+    monkeypatch.setattr(cli, 'run_menu', run_menu)
+    rc = cli.main(['install', '--json', '--accept-risk', '--no-service-mode', '--adb', 'adb',
+                   '--lock', str(tmp_path / 'lock'), '--out', str(tmp_path / 'run')])
+    o = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
+    assert rc == 1 and o['code'] == 'failed' and o['state'] == 'installed_not_at_power_on', o
+    assert o['tinkerglass_usb'] == {'now': False, 'at_power_on': False} and seen[-1] == 'status'
+    assert not (tmp_path / 'lock').exists()
+
+
+def test_stale_lock_of_a_killed_cli_is_taken(pkg, tmp_path):
+    lock = tmp_path / 'lock'
+    lock.mkdir()
+    dead = subprocess.Popen([sys.executable, '-c', 'pass'])
+    dead.wait()
+    (lock / 'owner').write_text('analog v0.5.1-alpha install, pid %d, 2026-12-13 10:00:00\n' % dead.pid,
+                                encoding='utf-8')
+    rc, o = run(pkg, 'status', '--adb', str(tmp_path / 'no-adb.exe'), '--lock', str(lock),
+                '--out', str(tmp_path / 'run'))
+    assert o['code'] == 'refused' and 'adb does not run' in o['text'], o      # got past the lock
+    assert not lock.exists()
+
+
+def test_live_lock_is_never_taken(pkg, tmp_path):
+    import os
+    lock = tmp_path / 'lock'
+    lock.mkdir()
+    (lock / 'owner').write_text('analog v0.5.1-alpha install, pid %d, 2026-12-13 10:00:00\n' % os.getpid(),
+                                encoding='utf-8')
+    rc, o = run(pkg, 'status', '--lock', str(lock), '--out', str(tmp_path / 'run'))
+    assert rc == 3 and o['code'] == 'busy' and (lock / 'owner').exists()
+
+
+@pytest.mark.parametrize('name', ['menu/orchestrator/shramko_goggles_link.py', 'menu/orchestrator/winpnp.pyc',
+                                  'x.pth'])
+def test_unlisted_code_refused(pkg, tmp_path, name):
+    (pkg / name).write_text('raise SystemExit(99)', encoding='utf-8')
+    rc, o = run(pkg, 'status', '--lock', str(tmp_path / 'lock'), '--out', str(tmp_path / 'run'))
+    assert rc == 3 and o['code'] == 'tampered' and name in o['text'], o
+
+
+def test_runs_and_pycache_are_not_code_of_the_package(pkg, tmp_path):
+    cli = load_cli()
+    (pkg / 'runs' / 'x').mkdir(parents=True)
+    (pkg / 'runs' / 'x' / 'log.py').write_text('', encoding='utf-8')
+    (pkg / 'menu' / 'orchestrator' / '__pycache__').mkdir(exist_ok=True)
+    (pkg / 'menu' / 'orchestrator' / '__pycache__' / 'analog_menu.cpython-312.pyc').write_bytes(b'x')
+    assert cli.unlisted_code(pkg) == []

@@ -610,6 +610,16 @@ def default_backup_dir():
     return str(Path.home() / 'ShramkoGogglesLink' / 'analog-menu-backup' / time.strftime('%Y%m%d-%H%M%S'))
 
 
+def _make_stage(adb, root, uploads, stage):
+    """The upload folder: only when neither /data/tinkerglass nor its uploads is a symlink, and only a new folder.
+    Without the goggles' word that all of it went through, nothing is uploaded (review of PR #137, LOW 7)."""
+    out = sh(adb, 'umask 022; [ ! -L %s ] && mkdir -p -m 0771 %s && [ ! -L %s ] && mkdir -p -m 0771 %s && mkdir -m 0771 %s'
+             ' && echo STAGE_OK' % (root, root, uploads, uploads, shq(stage)))
+    if 'STAGE_OK' not in out:
+        raise AnalogMenuError('the upload folder %s could not be made safely (a symlink or a leftover is in the way): '
+                              'nothing was changed; Remove clears leftovers' % stage)
+
+
 def _install(adb, zip_path, arm, backup_dir, log):
     _need_menu(adb)
     bundle = verify_bundle(zip_path or default_zip())
@@ -628,8 +638,7 @@ def _install(adb, zip_path, arm, backup_dir, log):
     notes = ['A copy of the two start files is on this PC in %s.' % pc_dir]
     stage = '%s/%s' % (UPLOADS, uuid.uuid4())
     root, uploads = shq(DATA_ROOT), shq(UPLOADS)
-    sh(adb, 'umask 022; [ ! -L %s ] && mkdir -p -m 0771 %s && [ ! -L %s ] && mkdir -p -m 0771 %s && mkdir -m 0771 %s'
-       % (root, root, uploads, uploads, shq(stage)))
+    _make_stage(adb, root, uploads, stage)
     try:
         with tempfile.TemporaryDirectory() as tmp:
             _say(log, 'Uploading %d files...' % len(p['files']))
@@ -657,8 +666,18 @@ def _install(adb, zip_path, arm, backup_dir, log):
         # never had it.
         u = tgd(adb, 'usb off')
         if not u.get('ok'):
+            why = u.get('error') or 'no answer'
+            if arm:     # the mode comes only with a start at power-on: without that start the link stays closed
+                try:
+                    tgd_ok(adb, 'disarm')
+                except Exception as e:  # noqa: BLE001 - one sentence either way
+                    raise AnalogMenuError("installed and running, but tinkerglass' own USB mode could not be turned "
+                                          'off (%s), nor its start at power-on (%s): run usb-off before the next '
+                                          'power-on' % (why, e)) from None
+                raise AnalogMenuError("installed and running, but tinkerglass' own USB mode could not be turned off "
+                                      '(%s), so it no longer starts at power-on: run usb-off, then boot-on' % why)
             raise AnalogMenuError("installed and running, but tinkerglass' own USB mode could not be turned off (%s): "
-                                  'run usb-off before the next power-on' % (u.get('error') or 'no answer'))
+                                  'run usb-off before boot-on' % why)
         _say(log, 'Installed and running; it %s at power-on; its own USB mode is off.'
              % ('starts' if arm else 'does not start'))
         return {'ok': True, 'dir': p['dir'], 'state': state_word(tgd_status(adb)), 'backup': pc_dir, 'notes': notes}
@@ -697,8 +716,7 @@ def _try(adb, zip_path, log):
         tgd_ok(adb, 'stop')
     stage = '%s/%s' % (UPLOADS, uuid.uuid4())
     root, uploads = shq(DATA_ROOT), shq(UPLOADS)
-    sh(adb, 'umask 022; [ ! -L %s ] && mkdir -p -m 0771 %s && [ ! -L %s ] && mkdir -p -m 0771 %s && mkdir -m 0771 %s'
-       % (root, root, uploads, uploads, shq(stage)))
+    _make_stage(adb, root, uploads, stage)
     try:
         with tempfile.TemporaryDirectory() as tmp:
             _say(log, 'Uploading %d files...' % len(p['files']))
