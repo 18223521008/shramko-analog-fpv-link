@@ -24,7 +24,7 @@ FPV simulator. It is an independent, unofficial project — not made, endorsed o
 
 **Temporary mode, colour, run from a Windows PC (v0.4.1-alpha, 13 December):**
 [analog-v0.4.1-alpha.zip](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/download/v0.4.1-alpha/analog-v0.4.1-alpha.zip)
-(alpha, bench only — sha256 `c582b461eeb2003137ec762bb925a3a4e8103e700156e625a1e68eb68ef4933b`). Steps and limits:
+(alpha, bench only — sha256 `551fe24c387e4173ad63f3de1268389d364f8834438354276bab4873e75d59b2`). Steps and limits:
 [release/v0.4/README.md](release/v0.4/README.md). You type a few commands in Git Bash and give your camera's frequency.
 
 **Temporary mode, one click on Windows (black-and-white, v0.3.1):** [download the zip](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/latest/download/Shramko-Analog-FPV-Link-oneclick-v0.3.1-alpha.zip)

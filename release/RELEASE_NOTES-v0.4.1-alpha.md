@@ -1,7 +1,7 @@
 **Temporary mode: a colour analog picture inside DJI Goggles 3, started from a Windows PC.** Alpha, bench only, never
 to fly. Firmware **01.00.1400** only.
 
-`analog-v0.4.1-alpha.zip` — sha256 `ZIPSHA`
+`analog-v0.4.1-alpha.zip` — sha256 `551fe24c387e4173ad63f3de1268389d364f8834438354276bab4873e75d59b2`
 
 ### Two modes
 - **Permanent mode, the main way: in progress.** It lives in the goggles after you switch them off, and you switch
