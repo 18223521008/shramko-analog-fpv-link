@@ -14,13 +14,21 @@ FPV simulator. It is an independent, unofficial project — not made, endorsed o
 
 ## Download
 
-**Windows, one click:** [download the zip](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/latest/download/Shramko-Analog-FPV-Link-oneclick-v0.3.1-alpha.zip)
+**Colour picture, run from a Windows PC (v0.4.0-alpha, 13 December):**
+[analog-v0.4.0-alpha.zip](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/download/v0.4.0-alpha/analog-v0.4.0-alpha.zip)
+(alpha, bench only — sha256 `c582b461eeb2003137ec762bb925a3a4e8103e700156e625a1e68eb68ef4933b`). Steps and limits:
+[release/v0.4/README.md](release/v0.4/README.md). You type a few commands in Git Bash and give your camera's frequency.
+
+**Windows, one click (black-and-white, v0.3.1):** [download the zip](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/latest/download/Shramko-Analog-FPV-Link-oneclick-v0.3.1-alpha.zip)
 (alpha, bench only — sha256 `9198c795008b288470b5d296d4908bb473a560d2c83a6346d66b5bd1bd1200d9`), unzip it, double-click
 `START-HERE-WINDOWS.cmd`, answer its plain-words questions. A live run needs DJI Goggles 3 on USB; the dry run needs none.
 
 **Don't want to run a script?** Install [Shramko Goggles Link](https://github.com/AndriiShramko/shramko-goggles-link)
 and press its "Analog receiver" button — it runs this same package for you, from inside the app. That button ships with
 the app's next release ([PR #301](https://github.com/AndriiShramko/shramko-goggles-link/pull/301), not out yet).
+
+**Goggles on firmware 01.00.1600?** Use [tinkerglass](https://github.com/tinkerglass-org/tinkerglass): it adds analog
+to the goggles' own Select Aircraft menu, with no PC after the install. Our v0.4 runs tinkerglass's engine on 01.00.1400.
 
 **Mac:** the dry run works today, in Terminal: `bash analog_start.sh --dry` (no goggles needed). A live run on a Mac
 isn't supported yet — see [#29](https://github.com/AndriiShramko/shramko-analog-fpv-link/issues/29) if you'd like to help.
@@ -31,7 +39,8 @@ More detail, including what the one-click package actually does: [Try it and tes
 
 **[Watch it: 46 seconds](https://youtube.com/shorts/_gJpaeRv9Hs).** An ordinary analog drone, seen inside DJI
 Goggles 3. No extra receiver: the goggles' own radio picks it up. It's free and the code is open. It's also an early
-alpha, black-and-white and for tests on the table: don't fly with it yet.
+alpha for tests on the table: don't fly with it yet. The video is our earlier black-and-white version; since 13
+December there is colour when you start it from a PC.
 
 It gets better because people with an AI assistant each take one small task. You don't need goggles, and you don't
 need to know how to program:
@@ -72,13 +81,14 @@ That's all. And if you'd rather:
 
 ## Where it is now
 
-> **Status, 2026-12-11: [v0.3.1-alpha](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/tag/v0.3.1-alpha) puts a drone camera's analog picture inside DJI Goggles 3,
-> received by the goggles' own radio.** No extra receiver. It is a working solution with flaws: calm flying looks fine,
-> but on fast turns the screen splits into horizontal bands that lag, and it is **black-and-white**. The flashing bars
-> of v0.3.0 are much smaller. The latency is not measured, so do not fly with it. **[Try it and test it](#try-it-and-test-it)** ·
-> **[Let your AI agent install it](docs/AGENT_PROMPT.md)** · My own development is paused; the
-> [open problems are tasks](https://github.com/AndriiShramko/shramko-analog-fpv-link/issues/28) · What works and what does not: **[docs/KNOWLEDGE.md](docs/KNOWLEDGE.md)** ·
-> The running log: [docs/STATUS.md](docs/STATUS.md).
+> **Status, 2026-12-13: [v0.4.0-alpha](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/tag/v0.4.0-alpha) shows a drone camera's analog picture in colour inside DJI
+> Goggles 3, received by the goggles' own radio.** Started from a Windows PC, firmware 01.00.1400. In the test with a
+> drone on R1 (NTSC) the picture was clean: sync 100 %, noise 0 %. **Not yet:** switching to analog in the goggles'
+> menu, starting by itself, an automatic channel scan. The latency is not measured, so do not fly with it.
+> **[Try it and test it](#try-it-and-test-it)** · What works and what does not:
+> **[docs/KNOWLEDGE.md](docs/KNOWLEDGE.md)** · The running log: [docs/STATUS.md](docs/STATUS.md).
+>
+> **2026-12-11:** [v0.3.1-alpha](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/tag/v0.3.1-alpha), our own black-and-white decoder; it is what the one-click package still runs.
 >
 > **2026-12-10 (night):** mute-lock works with our dump (radio listens all the time we record, no 0.5 s cycle; stock floor 62 %), live coverage about 90 % (90.4-90.8 %). Journal: [docs/journal/2026-12-10-goggles3-night.md](docs/journal/2026-12-10-goggles3-night.md).
 >
@@ -89,13 +99,17 @@ That's all. And if you'd rather:
 > is the remaining blocker for live video: 337 of the 1000 records per second we need. The herringbone cause is found. Day log with the
 > problems and fixes: [docs/journal/2026-12-09](docs/journal/2026-12-09-goggles3-hardware-day.md).
 
-![A drone camera looking at a test chart, received by DJI Goggles 3: a clean black-and-white picture with the drone readouts](docs/journal/img/2026-12-11-gain0-clean-frame.png)
+![A drone camera's colour analog picture with the flight controller's readouts, as shown in DJI Goggles 3](docs/journal/img/2026-12-13-v04-colour-in-goggles.png)
 
-*A drone camera looking at a test chart on a laptop screen, received by the Goggles 3's own radio. A still frame
-from the decoder's screen buffer (11 December): the picture is black-and-white.
-How we got there: [10-11 December](docs/journal/2026-12-11-goggles3-clean-picture.md).*
+*13 December: the colour picture of v0.4.0-alpha, a snapshot of what the Goggles 3 panel was showing (the monitor on my
+desk is blurred).*
 
 ## Try it and test it
+
+**Colour (v0.4.0-alpha):** follow [release/v0.4/README.md](release/v0.4/README.md). In short: unzip the
+[release zip](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/tag/v0.4.0-alpha), open Git Bash in its `v0.4` folder, and with the goggles on USB run
+`bash analog_v04.sh start --accept-risk --freq <MHz> --seconds 600`. The rest of this section is the older v0.3.1,
+black-and-white, with a one-click package and a dry run.
 
 **Easiest, on Windows: the [double-click package](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/tag/v0.3.1-alpha-oneclick).** Unzip it, double-click
 `START-HERE-WINDOWS.cmd` and answer its questions in plain words. It downloads the helper programs once and checks each
@@ -137,6 +151,9 @@ brick your goggles, and what I cannot promise: [SAFETY.md](SAFETY.md).
 Full list with numbers and dead ends: **[docs/KNOWLEDGE.md](docs/KNOWLEDGE.md)**.
 
 **Works today**
+- **Colour** ([v0.4.0-alpha](release/v0.4/README.md), bench only, started from a PC): tinkerglass's radio hook, colour
+  decoder and display writer, built from source for 01.00.1400. One drone test on 13 December: sync 100 %, noise 0 %,
+  60 fields per second. The points below are about our own v0.2 to v0.3.1 path.
 - **A live picture without the rolling wave** ([v0.3.1-alpha](release/v0.3.1/README.md), bench only): a drone's
   analog video goes through our streaming path (radio-core hook, FM phase stream, streaming NTSC decoder, our display
   writer) to one eyepiece, the right one as worn. Live with the drone on 11 December: about 8970 video lines per
@@ -154,7 +171,8 @@ Full list with numbers and dead ends: **[docs/KNOWLEDGE.md](docs/KNOWLEDGE.md)**
 **Not good enough yet**
 - **Bands on fast turns:** about 18 % of the rows are not refreshed in a field, so on a fast pan the screen splits into
   horizontal bands that lag. [#58](https://github.com/AndriiShramko/shramko-analog-fpv-link/issues/58).
-- **Black-and-white:** colour is not decoded yet.
+- **Black-and-white** in v0.3.1 and in the one-click package (v0.4 has colour).
+- **No menu in the goggles and no autostart yet:** every version is started from a PC.
 - **Range:** the gain is fixed at 0, tested up to 5 m. Far away you may need `--gain` higher; an automatic gain is
   planned.
 - **Lost lines:** about 9000 of NTSC's 15734 lines per second reach the screen.
@@ -169,8 +187,7 @@ Full list with numbers and dead ends: **[docs/KNOWLEDGE.md](docs/KNOWLEDGE.md)**
 ## What we are working on now
 
 My own development is paused for a while after v0.3. The order stays, and you can take any part of it:
-**a picture you can rely on** (first the lagging bands on fast turns, then colour, an automatic gain for any distance and fewer
-lost lines), then **the latency**: first a
+**a picture you can rely on** (analog from the goggles' own menu, a channel scan, long runs with a flying drone), then **the latency**: first a
 proven number, then less with every release. The target stays **glass-to-glass at most 20 ms, ideally under 10 ms,
 and 5 ms as the dream.**
 
@@ -207,7 +224,7 @@ contributor. Day-to-day work happens on the branch
   [`demod/data`](demod/data/README.md) (4.5 MiB, CC BY 4.0). The snapshot decoder
   [`demod/cvbs_snap`](demod/cvbs_snap/README.md) builds and runs on a PC against them. The streaming decoder's
   interface is specified in [`demod/stream`](demod/stream/README.md) (headers only so far).
-- **You have DJI Goggles 3 on 01.00.1400 and an analog camera:** [try v0.3.1](#try-it-and-test-it) and tell me what
+- **You have DJI Goggles 3 on 01.00.1400 and an analog camera:** [try v0.4](#try-it-and-test-it) and tell me what
   you saw in [Tester reports](https://github.com/AndriiShramko/shramko-analog-fpv-link/issues/57). On other firmware: send your version and the read-only output of
   [`tools/recon/goggles_recon.py`](tools/recon/) in
   [Discussions](https://github.com/AndriiShramko/shramko-analog-fpv-link/discussions). Run device programs only from
@@ -259,7 +276,8 @@ we adopted the OpenDJI method, is in [docs/FEASIBILITY.md](docs/FEASIBILITY.md).
 |---|---|
 | [`docs/KNOWLEDGE.md`](docs/KNOWLEDGE.md) | What works, what is a dead end and what is open, with numbers. Read before you start. |
 | [`docs/STATUS.md`](docs/STATUS.md) | What was done, when, with evidence; what is next. |
-| [`release/v0.3.1/`](release/v0.3.1/README.md) | The current prerelease: start and stop scripts, device programs, their full source. |
+| [`release/v0.4/`](release/v0.4/README.md) | The current prerelease: colour, started from a PC, with its full source. |
+| [`release/v0.3.1/`](release/v0.3.1/README.md) | The previous version (black-and-white), and the start-up and restore code v0.4 uses. |
 | [`docs/contribute/`](docs/contribute/README.md) | Tasks by level (light, medium, heavy, pro), prompts for your AI assistant, how to send work, safety rules. |
 | [`docs/ROADMAP.md`](docs/ROADMAP.md) | Phases, decision points, what "done" means for each. |
 | [`docs/FEASIBILITY.md`](docs/FEASIBILITY.md) | The feasibility analysis: hardware, the two routes, the signature wall, what we will and won't do. Written before the 2026-12-08 pivot to the OpenDJI hook. |
