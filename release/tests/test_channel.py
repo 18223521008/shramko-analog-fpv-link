@@ -155,6 +155,12 @@ def v16(doc):
     (lambda d: d.update(serial=0), 'serial'),
     (lambda d: d.update(serial=True), 'serial'),
     (lambda d: d.update(serial=10 ** 10), 'serial'),
+    (lambda d: v16(d).update(adb_version='latest'), 'adb_version'),
+    (lambda d: v16(d).update(writes=[]), 'writes'),
+    (lambda d: v16(d).update(writes=['/data/tinkerglass/', '/data/../system/']), 'writes'),
+    (lambda d: v16(d).update(writes=['data/tinkerglass/']), 'writes'),
+    (lambda d: v16(d).update(writes=['/vendor/tinkerglass/', '/data/tinkerglass/']), 'writes'),
+    (lambda d: v16(d).update(writes=['/data//x']), 'writes'),
 ])
 def test_rules(change, match):
     d = copy.deepcopy(base_doc())

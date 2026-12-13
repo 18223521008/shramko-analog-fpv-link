@@ -54,14 +54,16 @@ VERBS = {
     'status': ('status', None),
     'try': ('try', 'ANALOG is in the goggles\' Select Aircraft list until you switch the goggles off.'),
     'end': ('uninstall', 'The Temporary mode is ended; nothing of it is left on the goggles.'),
-    'install': ('install', 'ANALOG is installed: it is in Select Aircraft after every power-on.'),
+    'install': ('install', "ANALOG is installed: it is in Select Aircraft after every power-on. tinkerglass' own USB "
+                           'mode is off.'),
     'remove': ('uninstall', 'Removed: the goggles are back to stock, checked against the backup.'),
     'boot-off': ('boot-off', 'It stays installed but does not start at power-on.'),
     'boot-on': ('boot-on', 'It starts at power-on again.'),
     'usb-off': ('usb-off', "From the next power-on tinkerglass' own USB mode stays off: Shramko Goggles Link works with "
                            'these goggles, and ANALOG stays in Select Aircraft.'),
     'usb-on': ('usb-on', "From the next power-on tinkerglass' own USB mode is on again (its web app and PC Display use "
-                         'it; Shramko Goggles Link stops on goggles in it).'),
+                         'it; any program on this PC can then write files on the goggles; Shramko Goggles Link stops on '
+                         'goggles in it).'),
 }
 DJI_ASSISTANT = ('dji assistant 2.exe', 'djiservice.exe', 'djiservicecore.exe', 'djibrowser.exe')
 

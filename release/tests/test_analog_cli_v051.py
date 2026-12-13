@@ -224,3 +224,34 @@ def test_no_service_mode_starts_nothing(pkg, tmp_path, fake_adb):
                 '--out', str(tmp_path / 'run'), env=env)
     assert rc == 3 and o['code'] == 'needs_service_mode' and 'nothing was started' in o['text'], o
     assert not Path(str(py) + '.unexpected').exists() and not (tmp_path / 'lock').exists()
+
+
+@pytest.mark.parametrize('usb_answer, fails', [({'ok': True}, False), ({'ok': False, 'error': 'io'}, True)])
+def test_install_turns_tinkerglass_usb_off(monkeypatch, tmp_path, usb_answer, fails):
+    """tinkerglass' USB mode lets any PC program write files on the goggles: install leaves it off, after the settle."""
+    load_cli()
+    import analog_menu as am
+    calls = []
+    status = iter([None, {'installed': True, 'armed': True}])
+    for name, fn in {
+        '_need_menu': lambda adb: None, 'verify_bundle': lambda z: 'bundle',
+        '_plan': lambda b, mods, fw, arm: {'dir': '/vendor/tinkerglass/x', 'files': []},
+        '_permissive': lambda adb, log: None, 'tgd_status': lambda adb: next(status, {'installed': True}),
+        'leftovers': lambda adb: [], 'backup': lambda adb, d, log: None, 'sh': lambda adb, c, **k: '',
+        '_upload': lambda adb, stage, p, tmp: None, '_wait_healthy': lambda adb, log: {'healthy': True},
+        'is_healthy': lambda st: True, 'state_word': lambda st: 'on_at_power_on',
+        'tgd_ok': lambda adb, args, binary=None, timeout=90: calls.append(args.split()[0]) or
+        {'ok': True, 'install_id': 'a' * 32},
+    }.items():
+        monkeypatch.setattr(am, name, fn)
+
+    def tgd(adb, args, binary=None, timeout=90):
+        calls.append(args)
+        return {'ok': True, 'boot': 'armed'} if args.startswith('settle') else usb_answer
+    monkeypatch.setattr(am, 'tgd', tgd)
+    if fails:
+        with pytest.raises(am.AnalogMenuError, match='usb-off'):
+            am._install('adb', None, True, str(tmp_path), None)
+    else:
+        assert am._install('adb', None, True, str(tmp_path), None)['ok']
+    assert calls[-1] == 'usb off' and calls[-2].startswith('settle') and calls[:2] == ['commit', 'start']

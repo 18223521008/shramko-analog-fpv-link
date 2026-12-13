@@ -86,6 +86,8 @@ A version has exactly these keys:
 | `status_text` | up to 300 characters |
 | `limits` | up to 6 lines of up to 200 characters |
 | `notes_url` | starts with `https://github.com/AndriiShramko/shramko-analog-fpv-link/`, then a plain path (letters, digits, `._-/`, no `.` or `..` parts) and an optional `#anchor` |
+| `adb_version` | what `adb version` printed for the adb the version was tested with, e.g. `37.0.3-16887417`. The program shows Start only when its own adb prints the same |
+| `writes` | sorted list of 1 to 32 absolute paths on the goggles that the version writes, creates, renames, mounts over or deletes, across all its verbs (also `remove` and `tgd uninstall --purge`). A path ending in `/` is a folder and all under it; any other path is one file. The program runs a version only when every entry is inside its own allowed list. Kernel interfaces the version writes (SELinux mode, USB gadget, properties) are not storage and are named in `limits` and the release notes |
 
 Statuses:
 - **recommended**: the first one of a firmware is the default, and the big button runs it.
@@ -207,9 +209,14 @@ layout:
 Goggles Link stops on goggles in that layout, so that two owners never share one USB. In that layout adb is there
 without service mode, so the CLI still works.
 
+In that layout any program on the PC can also write or delete files on the goggles through tinkerglass' link
+(everything except `/system` and `/vendor`, `/cache/upgrade_test` included), with no pairing. So `install` turns the
+USB mode off itself, after a healthy start; only `usb-on` turns it on, and its result text says what that opens.
+
 Order agreed on 13 December 2026:
-1. **Permanent from the program is `install`, then `usb-off` at once.** ANALOG stays in Select Aircraft, and after the
-   next power-on the USB stays as DJI sets it, so Goggles Link keeps working with these goggles.
+1. **Permanent from the program is `install`.** It leaves tinkerglass' USB mode off (`tinkerglass_usb.at_power_on`
+   false), ANALOG stays in Select Aircraft, and after the next power-on the USB stays as DJI sets it, so Goggles Link
+   keeps working with these goggles. A `usb-off` right after it is harmless and changes nothing.
 2. **When the program's tinkerglass guard stops it**, the program runs `status --json` and reads
    `"tinkerglass_usb": {"now", "at_power_on"}`.
    - If `at_power_on` is true, it offers one button, `usb-off` (undone by `usb-on`).

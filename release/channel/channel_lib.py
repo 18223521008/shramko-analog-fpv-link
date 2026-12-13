@@ -36,7 +36,7 @@ TOP_KEYS = {'type', 'contract', 'serial', 'published', 'firmwares'}
 MAX_SERIAL = 9999999999        # at most 10 digits: Shramko Goggles Link reads no longer serial
 FW_KEYS = {'name', 'incremental', 'versions'}
 VERSION_KEYS = {'version', 'status', 'modes', 'colour', 'zip_url', 'zip_size', 'zip_sha256', 'entry',
-                'min_ggl_version', 'headline', 'status_text', 'limits', 'notes_url'}
+                'min_ggl_version', 'headline', 'status_text', 'limits', 'notes_url', 'adb_version', 'writes'}
 ENTRY_KEYS = {'kind', 'path', 'protocol'}
 
 
@@ -77,6 +77,14 @@ def _repo_url_ok(url, prefix):
     rest, _, anchor = url[len(prefix):].partition('#')
     return (_safe_rel(rest) and re.fullmatch(r'[A-Za-z0-9._/-]+', rest) is not None
             and re.fullmatch(r'[A-Za-z0-9._-]*', anchor) is not None)
+
+
+def _goggles_path_ok(x):
+    """An absolute path on the goggles: a folder (and all under it) ends with '/', anything else is one file."""
+    if not isinstance(x, str) or len(x) > 200 or not re.fullmatch(r'/[A-Za-z0-9._/-]+', x):
+        return False
+    parts = x.strip('/').split('/')
+    return all(p not in ('', '.', '..') for p in parts)
 
 
 def validate(doc):
@@ -140,6 +148,12 @@ def validate(doc):
                 _text(line, 200, '%s limits[%d]' % (where, i))
             _need(_repo_url_ok(v['notes_url'], NOTES_PREFIX),
                   '%s: notes_url must be a plain path under %s' % (where, NOTES_PREFIX))
+            _need(isinstance(v['adb_version'], str) and re.fullmatch(r'\d{1,3}\.\d{1,3}\.\d{1,3}-\d{1,12}', v['adb_version']),
+                  '%s: adb_version is what `adb version` printed, like 37.0.3-16887417' % where)
+            w = v['writes']
+            _need(isinstance(w, list) and 1 <= len(w) <= 32 and all(_goggles_path_ok(x) for x in w)
+                  and w == sorted(set(w)),
+                  '%s: writes is a sorted list of 1 to 32 absolute goggles paths (a folder ends with /)' % where)
     return doc
 
 

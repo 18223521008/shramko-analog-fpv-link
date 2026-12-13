@@ -651,7 +651,16 @@ def _install(adb, zip_path, arm, backup_dir, log):
         want = 'armed' if arm else 'off'
         if not r.get('ok') or r.get('boot') != want:
             raise AnalogMenuError('tinkerglass started well but was not settled: %s' % (r.get('error') or 'boot setting not confirmed'))
-        _say(log, 'Installed and running; it %s at power-on.' % ('starts' if arm else 'does not start'))
+        # tinkerglass' USB mode is on by default; with it on, any program on the PC may write or delete files on the
+        # goggles through its link (WriteFile: all but /system and /vendor, no pairing), /cache/upgrade_test included.
+        # Off until the user asks for it with usb-on. A boot start is the only thing that enters it, so this power-on
+        # never had it.
+        u = tgd(adb, 'usb off')
+        if not u.get('ok'):
+            raise AnalogMenuError("installed and running, but tinkerglass' own USB mode could not be turned off (%s): "
+                                  'run usb-off before the next power-on' % (u.get('error') or 'no answer'))
+        _say(log, 'Installed and running; it %s at power-on; its own USB mode is off.'
+             % ('starts' if arm else 'does not start'))
         return {'ok': True, 'dir': p['dir'], 'state': state_word(tgd_status(adb)), 'backup': pc_dir, 'notes': notes}
     _say(log, 'It did not become healthy; taking it back...')
     try:
@@ -873,7 +882,8 @@ def boot_on(adb, log=None):
 def usb_mode(adb, on, log=None):
     """tinkerglass' own USB mode, from the next power-on (`tgd usb on|off`). With it on, a power-on start switches the
     goggles' USB to tinkerglass' layout (bcdDevice 0x0540, its control and video interfaces next to ADB), which its web
-    app and PC Display use and Shramko Goggles Link stops on. With it off, USB stays as DJI sets it; ANALOG stays in
+    app and PC Display use and Shramko Goggles Link stops on; through it any program on the PC may also write files on
+    the goggles. Install leaves it off. With it off, USB stays as DJI sets it; ANALOG stays in
     Select Aircraft either way. The USB of this power-on does not change."""
     def go():
         tgd_ok(adb, 'usb %s' % ('on' if on else 'off'))
