@@ -131,3 +131,27 @@ documents, it says "not explained in the docs".
 
 *Built for issue #49, from `docs/KNOWLEDGE.md` and `release/v0.3.1/README.md`. Where one of these
 documents is silent on a word, this page says so rather than guessing.*
+
+## More words
+
+From a second draft of this page (#121), the words the list above does not have yet.
+
+- **AGC (automatic gain control)** — DJI's own receiver gain that adjusts itself to the signal. After a run ends and the goggles are back in DJI mode, the AGC — not anything of ours — owns the gain again.
+
+- **DMA** — direct memory access: the radio chip writing the samples it captures into memory by itself, without waiting on the main processor. The "foreign DMA window" is a stretch of the old capture ring where the radio's own writes land, and it put noise into the picture.
+
+- **dry run (`--dry`)** — a test mode that prints every command the script would send and answers with real recorded goggles output, so you can watch a whole run, start to `RESTORED`, with no goggles connected ([release README](../../release/v0.3.1/README.md)).
+
+- **fsync (`--fsync`, `--writer fsync`)** — the picture-writer mode that pushes a whole field to the screen at once. It removes the *tear* and costs about 5 ms of latency in the model; the older `--writer front` mode brings the tear back.
+
+- **gain index (`--gain`)** — the receiver gain setting, a number from 0 to 13. Index 0 is the "clean picture" setting for a drone a few metres away; 12 is DJI's stock value; `--gain stock` writes nothing at all.
+
+- **H sync (horizontal sync)** — the pulse in an analog video signal that marks the start of each horizontal line. The decoder uses it to find its place in each line; the project's decoder notes talk about re-taking and coasting through missing syncs.
+
+- **restore** — putting the goggles back the way DJI shipped them at the end of a run (or by hand with `analog_stop.sh`): stock receiver gain, a plain bring-up, the video plane off. A good run ends with the word `RESTORED` ([release README](../../release/v0.3.1/README.md)).
+
+- **slot lock** — an attempted fix that pinned the radio's scan to a single channel. It made the *arm lottery* state binary (about 95 % or about 10 % coverage) but did not cure it, so it is a dead end for now.
+
+- **spur** — an unwanted receiver tone about 1.1 MHz away from the tuned frequency. It lays a fine beat texture over the picture; the light filters only soften it.
+
+- **V sync (vertical sync)** — the pulse that marks the start of each field, the "vertical" start of the picture. The decoder uses it to find the top of each field; the project's decoder notes talk about the vertical rhythm and re-locking.
