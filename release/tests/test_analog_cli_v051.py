@@ -140,7 +140,14 @@ def test_bad_label_is_usage(pkg, tmp_path):
     assert r.returncode == 64
 
 
+MENU_MODULES = ('analog_menu', 'deploy_goggles3', 'tinkerglass_guard', '_paths', 'device_profiles', 'notices')
+
+
 def load_cli():
+    # another release's tests in the same pytest run may have imported its own copies of these modules first
+    for name in MENU_MODULES:
+        sys.modules.pop(name, None)
+    sys.path[:] = [p for p in sys.path if not p.replace('\\', '/').endswith('/menu/orchestrator')]
     sys.path.insert(0, str(PKG / 'menu' / 'orchestrator'))
     import importlib.util
     spec = importlib.util.spec_from_file_location('analog_cli_v051', PKG / 'analog_cli.py')
