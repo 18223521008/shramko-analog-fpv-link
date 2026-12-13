@@ -22,6 +22,9 @@ FPV simulator. It is an independent, unofficial project — not made, endorsed o
 
 ## Download
 
+**Close DJI Assistant 2 first, and never start analog while the goggles are updating firmware.** Shramko Goggles
+Link, which these programs run, closes DJI Assistant 2 by force; that can cut an update off.
+
 **Temporary mode, colour, run from a Windows PC (v0.4.1-alpha, 13 December):**
 [analog-v0.4.1-alpha.zip](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/download/v0.4.1-alpha/analog-v0.4.1-alpha.zip)
 (alpha, bench only — sha256 `551fe24c387e4173ad63f3de1268389d364f8834438354276bab4873e75d59b2`). Steps and limits:
