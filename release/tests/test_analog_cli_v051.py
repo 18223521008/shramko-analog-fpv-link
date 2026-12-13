@@ -70,3 +70,21 @@ def test_sums_cover_every_file():
              and p.name not in ('SHA256SUMS.txt', '.gitattributes') and 'runs' not in p.parts
              and '__pycache__' not in p.parts}
     assert files == listed
+
+
+@pytest.mark.parametrize('verb', ['usb-off', 'usb-on'])
+def test_usb_verbs_need_risk(pkg, tmp_path, verb):
+    rc, o = run(pkg, verb, '--lock', str(tmp_path / 'lock'))
+    assert rc == 2 and o['code'] == 'needs_risk' and o['tinkerglass_usb'] is None
+
+
+def test_usb_summary():
+    sys.path.insert(0, str(PKG / 'menu' / 'orchestrator'))
+    from analog_menu import usb_summary
+    armed = {'usb': {'enabled': True, 'active': False}, 'armed': True, 'disabled': False, 'ram': False}
+    assert usb_summary(armed) == {'now': False, 'at_power_on': True}
+    assert usb_summary(dict(armed, usb={'enabled': False, 'active': True})) == {'now': True, 'at_power_on': False}
+    assert usb_summary(dict(armed, ram=True))['at_power_on'] is False       # a RAM try never starts at power-on
+    assert usb_summary(dict(armed, armed=False))['at_power_on'] is False    # boot-off
+    assert usb_summary(dict(armed, disabled=True))['at_power_on'] is False  # boot-never
+    assert usb_summary(None) == {'now': None, 'at_power_on': False}

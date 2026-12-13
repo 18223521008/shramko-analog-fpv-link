@@ -864,6 +864,26 @@ def boot_on(adb, log=None):
     return _guard_exit(_boot, adb, log, go, True)
 
 
+def usb_mode(adb, on, log=None):
+    """tinkerglass' own USB mode, from the next power-on (`tgd usb on|off`). With it on, a power-on start switches the
+    goggles' USB to tinkerglass' layout (bcdDevice 0x0540, its control and video interfaces next to ADB), which its web
+    app and PC Display use and Shramko Goggles Link stops on. With it off, USB stays as DJI sets it; ANALOG stays in
+    Select Aircraft either way. The USB of this power-on does not change."""
+    def go():
+        tgd_ok(adb, 'usb %s' % ('on' if on else 'off'))
+    return _guard_exit(_boot, adb, log, go, on)
+
+
+def usb_summary(st):
+    """{'now', 'at_power_on'} of tinkerglass' USB mode from a tgd status (None: not installed or unknown)."""
+    if not st:
+        return {'now': None, 'at_power_on': False}
+    usb = st.get('usb') or {}
+    return {'now': bool(usb.get('active')),
+            'at_power_on': bool(usb.get('enabled')) and bool(st.get('armed')) and not st.get('disabled')
+            and not st.get('ram')}
+
+
 # ----------------------------------------------------------------------------------------------- connect and CLI
 def default_service_mode():
     """The program's own way into service mode, as `fn(adb)`, or None where it is not there (a test, the Mac).
@@ -906,8 +926,9 @@ def connect(adb_path=None, serial=None, log=print, enable_service_mode=None):
         raise AnalogMenuError(str(e.code)) from None
 
 
-COMMANDS = ('route', 'status', 'backup', 'install', 'try', 'uninstall', 'boot-off', 'boot-on', 'boot-never')
-NEEDS_RISK = ('backup', 'install', 'try', 'uninstall', 'boot-off', 'boot-on', 'boot-never')     # every write
+COMMANDS = ('route', 'status', 'backup', 'install', 'try', 'uninstall', 'boot-off', 'boot-on', 'boot-never', 'usb-off',
+            'usb-on')
+NEEDS_RISK = ('backup', 'install', 'try', 'uninstall', 'boot-off', 'boot-on', 'boot-never', 'usb-off', 'usb-on')
 
 
 def build_parser():
@@ -945,6 +966,8 @@ def main(argv=None, connect_fn=None, out=print):
             res = try_ram(adb, a.zip, out)
         elif c == 'uninstall':
             res = uninstall(adb, out)
+        elif c in ('usb-off', 'usb-on'):
+            res = usb_mode(adb, c == 'usb-on', out)
         else:
             res = {'boot-off': boot_off, 'boot-on': boot_on, 'boot-never': boot_never}[c](adb, out)
     except AnalogMenuError as e:

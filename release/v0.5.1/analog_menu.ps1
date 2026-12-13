@@ -3,7 +3,7 @@
 #
 #   powershell -ExecutionPolicy Bypass -File analog_menu.ps1 status
 #   powershell -ExecutionPolicy Bypass -File analog_menu.ps1 try -AcceptRisk
-#   ... end | install | remove | boot-off | boot-on, each with -AcceptRisk
+#   ... end | install | remove | boot-off | boot-on | usb-off | usb-on, each with -AcceptRisk
 #
 # What it does: makes sure adb (from Google) and an embeddable Python (from python.org) are there, each downloaded once
 # from its official address into -ToolsDir and checked against the SHA-256 in tools.json; then runs analog_cli.py
@@ -22,7 +22,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $Here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $Manifest = Get-Content -Raw -Path (Join-Path $Here 'tools.json') | ConvertFrom-Json
-$Verbs = @('status', 'try', 'end', 'install', 'remove', 'boot-off', 'boot-on')
+$Verbs = @('status', 'try', 'end', 'install', 'remove', 'boot-off', 'boot-on', 'usb-off', 'usb-on')
 
 function Say([string]$t) { if ($Json) { [Console]::Error.WriteLine($t) } else { Write-Host $t } }
 function Fail([string]$t, [int]$code = 3) {

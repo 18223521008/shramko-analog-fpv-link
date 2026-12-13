@@ -53,6 +53,10 @@ VERBS = {
     'remove': ('uninstall', 'Removed: the goggles are back to stock, checked against the backup.'),
     'boot-off': ('boot-off', 'It stays installed but does not start at power-on.'),
     'boot-on': ('boot-on', 'It starts at power-on again.'),
+    'usb-off': ('usb-off', "From the next power-on tinkerglass' own USB mode stays off: Shramko Goggles Link works with "
+                           'these goggles, and ANALOG stays in Select Aircraft.'),
+    'usb-on': ('usb-on', "From the next power-on tinkerglass' own USB mode is on again (its web app and PC Display use "
+                         'it; Shramko Goggles Link stops on goggles in it).'),
 }
 DJI_ASSISTANT = ('dji assistant 2.exe', 'djiservice.exe', 'djiservicecore.exe', 'djibrowser.exe')
 
@@ -247,7 +251,7 @@ def main(argv=None):
     verb = a.verb
     menu_cmd, done_text = VERBS[verb]
     result = {'contract': 1, 'protocol': PROTOCOL, 'version': VERSION, 'verb': verb, 'ok': False, 'code': 'failed',
-              'text': '', 'state': None, 'run_dir': None, 'result': None}
+              'text': '', 'state': None, 'run_dir': None, 'result': None, 'tinkerglass_usb': None}
 
     def finish(rc):
         if run.dir:
@@ -311,6 +315,9 @@ def main(argv=None):
         state = (res or {}).get('state')
         text = done_text or 'State of the goggles: %s.' % state
         result.update(ok=True, code='done', state=state, result=res, text=text)
+        if isinstance(res, dict) and 'tgd' in res:      # status and the boot and usb verbs: tinkerglass' USB mode
+            import analog_menu  # noqa: E402 - loaded by run_menu above
+            result['tinkerglass_usb'] = analog_menu.usb_summary(res['tgd'])
         run.say('DONE: %s' % verb)
         return finish(0)
     except Refused as e:

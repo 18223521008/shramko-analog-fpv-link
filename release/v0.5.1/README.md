@@ -52,6 +52,7 @@ powershell -ExecutionPolicy Bypass -File analog_menu.ps1 end -AcceptRisk
 powershell -ExecutionPolicy Bypass -File analog_menu.ps1 install -AcceptRisk  # Permanent
 powershell -ExecutionPolicy Bypass -File analog_menu.ps1 remove -AcceptRisk
 powershell -ExecutionPolicy Bypass -File analog_menu.ps1 boot-off -AcceptRisk # installed, no start at power-on
+powershell -ExecutionPolicy Bypass -File analog_menu.ps1 usb-off -AcceptRisk  # see "tinkerglass' USB mode" below
 ```
 
 With Python and adb already there: `python analog_cli.py status`, `python analog_cli.py try --accept-risk`, and so
@@ -63,6 +64,14 @@ your O4 in the same list. Each run keeps its log in `runs/`; the Permanent backu
 `~/ShramkoGogglesLink/analog-menu-backup/`. `end` refuses on a Permanent install (use `remove`); `try` refuses over a
 Permanent install. Right after `end` or `remove` the goggles' screen is black for 3 to 10 seconds while DJI's own
 screen restarts, then the stock home comes back by itself.
+
+## tinkerglass' USB mode and Shramko Goggles Link
+
+When the Permanent mode starts at power-on, tinkerglass switches the goggles' USB to its own layout (bcdDevice
+0x0540, its control and video interfaces next to ADB) for its web app and PC Display. Shramko Goggles Link stops on
+goggles in that layout, so the two do not fight over one USB. `usb-off` keeps that layout off from the next power-on:
+ANALOG stays in Select Aircraft and Goggles Link works with the goggles. `usb-on` turns it back on. Neither changes
+the USB of the current power-on. `status --json` reports it as `"tinkerglass_usb": {"now": ..., "at_power_on": ...}`.
 
 ## Checked on real goggles
 

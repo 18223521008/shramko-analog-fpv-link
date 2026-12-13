@@ -40,6 +40,8 @@ case "$CMD" in
   install) PYCMD=install;;
   boot-off) PYCMD=boot-off;;
   boot-on) PYCMD=boot-on;;
+  usb-off) PYCMD=usb-off;;
+  usb-on) PYCMD=usb-on;;
   *) sed -n 2,19p "$0"; exit 64;;
 esac
 if [ "$CMD" != status ] && [ "$ACCEPT" != 1 ]; then
