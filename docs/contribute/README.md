@@ -110,7 +110,10 @@ Using any goggles modification can affect your DJI warranty or account; the risk
 ## Credit
 
 Everyone whose work we use is credited by name: as the author of their commits, and in our status log and journal
-when the work lands. Research reports keep your name in the file name.
+when the work lands. Research reports keep your name in the file name. Work we take from other open projects is
+listed in [CREDITS.md](../../CREDITS.md), with what we use and where.
+
+If you enjoy working here, a ⭐ on the repository helps the next contributor find it.
 
 ## Got an idea for a task?
 

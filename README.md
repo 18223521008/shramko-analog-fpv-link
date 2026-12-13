@@ -331,7 +331,18 @@ code-review agent) before the owner merges — see [SECURITY-REVIEW.md](SECURITY
 tests (pure software, no hardware needed, testable on the recordings in [`demod/data`](demod/data/README.md)), test
 reports from your own Goggles 3, documentation and translations.
 
+If you enjoy working on this project, a ⭐ helps other pilots and developers find it and trust it enough to join.
+
 ## Related projects
+
+This project is built on other people's open work. **[CREDITS.md](CREDITS.md)** names each of them: who, what we
+use, and where it is here.
+
+- **[tinkerglass](https://github.com/tinkerglass-org/tinkerglass)** (AGPL-3.0) by Zuim and its contributors, with
+  the analog mod by MacieGx: the mod platform for DJI Goggles 3 that both our modes on firmware 01.00.1600
+  run on.
+- **[AnalG3N](https://github.com/0x796935/AnalG3N)** by 0x796935 — the receiver gain method, the mute-lock words and
+  decoder ideas we learned from.
 
 - **[Shramko Goggles Link](https://github.com/AndriiShramko/shramko-goggles-link)** — mirror a PC screen / FPV
   simulator into DJI Goggles 3 over USB (the base this project reuses).
