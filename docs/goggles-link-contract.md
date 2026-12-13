@@ -201,8 +201,9 @@ python -X utf8 analog_cli.py <verb> --json [--accept-risk] --adb <the program's 
     folder name is the one its pinned bundle makes, and a Permanent one has this package's backup of the start files),
     false when another one is there, `null` when nothing is installed. `ours_reason` says why it is false:
     `other_tinkerglass`, `other_mods` (the same tinkerglass with other mods), `older_ours` (an older version of this
-    package installed it; its backup is in `/data/local/tmp/shramko-analog-menu`) or `no_backup`. `install` and `try`
-    refuse with `not_ours` when it is false, before any change; `remove` takes any of them off.
+    package installed it; its backup is in `/data/local/tmp/shramko-analog-menu`, counted only as a regular file of
+    root's) or `no_backup`. `install`, `try` and `resume` refuse with `not_ours` when it is false, before any change;
+    `remove` and `pause` work on any of them.
   - Feature `session` (v0.5.2): `session` is `{"running", "healthy", "mode"}` of tinkerglass' session, `mode` `boot`
     (started at power-on) or `start` (started from a PC, see below), `null` when none runs. In `status` too.
   - `features`: the words of this version, as in its channel entry.
@@ -225,7 +226,10 @@ python -X utf8 analog_cli.py <verb> --json [--accept-risk] --adb <the program's 
   - `o4_armed` (refused): the analog module last saw an O4 aircraft armed (`/data/tinkerglass/data/analog/flying`).
     A start then makes tinkerglass give ANALOG up for O4. Ask the pilot to disarm and switch the goggles off and on.
   - `refused`: not installed, the Temporary mode, `turned_off` (`boot-on` first) or `firmware_changed`.
-  - `failed`: it did not become healthy in time. `mode_kept` false means tinkerglass gave ANALOG up: the pilot picks
+  - `not_ours` (refused): the installed tinkerglass is not this package's (`ours` false); `resume` never starts it.
+  - `failed`: it did not become healthy in time, and `resume` stopped it again, so DJI's screen and O4 run
+    (`needs_power_cycle` instead when one of DJI's services did not come back). `mode_kept` false means tinkerglass
+    gave ANALOG up: the pilot picks
     it again in Select Aircraft after the next power-on. A state `paused_after_failed_starts` is resumed only by an
     explicit `resume`, never on its own.
 - **A session started by `resume` lives in adbd's process group on the goggles. It ends when adbd restarts or

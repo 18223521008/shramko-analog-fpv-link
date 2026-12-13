@@ -420,9 +420,8 @@ def test_session_of():
     load_cli()
     import analog_menu as am
     assert am.session_of(OUR_TGD) == {'running': True, 'healthy': True, 'mode': 'boot'}
-    assert am.session_of(dict(OUR_TGD, session={'running': False, 'info': None})) == \
-        {'running': False, 'healthy': False, 'mode': None}
-    assert am.session_of(None) == {'running': False, 'healthy': False, 'mode': None}
+    assert am.session_of(dict(OUR_TGD, session={'running': False, 'info': None})) is None     # the contract: null
+    assert am.session_of(None) is None
 
 
 class FakeShell:
@@ -483,17 +482,59 @@ def test_old_folder_is_only_read():
     uses = [ln.strip() for ln in src.splitlines() if 'OLD_OUR_DIR' in ln and not ln.lstrip().startswith('#')]
     assert len(uses) == 3, uses
     assert uses[0].startswith('OLD_OUR_DIR = LOCAL_TMP')
-    assert "'[ -f %s ] && echo YES'" in uses[1] and "'cat %s 2>/dev/null'" in uses[2]
+    assert uses[1].startswith("old = _stat(adb, OLD_OUR_DIR + '/backup/manifest.json')")
+    assert "'head -c 65536 %s 2>/dev/null'" in uses[2]
     assert [ln for ln in src.splitlines() if 'LOCAL_TMP' in ln and 'LOCAL_TMP =' not in ln] == \
         ["OLD_OUR_DIR = LOCAL_TMP + '/shramko-analog-menu'   # v0.5.1 and older: its backup is read, never written"]
+
+
+@pytest.mark.parametrize('answer, want', [
+    ('0 0 644 regular file', 'old'),             # v0.5.1 pushed it as root
+    ('2000 2000 666 regular file', None),        # anyone may write in /data/local/tmp: not root's, not ours
+    ('0 0 777 symbolic link', None),
+    ('', None),                                  # not there
+    ('stat: Permission denied', None),
+])
+def test_old_backup_counts_only_as_a_file_of_roots(monkeypatch, answer, want):
+    load_cli()
+    import analog_menu as am
+    old = am.OLD_OUR_DIR + '/backup/manifest.json'
+    monkeypatch.setattr(am, '_our_dir_ok', lambda adb: False)
+    monkeypatch.setattr(am, 'sh', FakeShell({old: answer}) if 'Permission' not in answer else
+                        lambda adb, cmd, timeout=60: answer)
+    assert am._backup_where(None) == want
+
+
+def test_the_tgd_copy_runs_in_the_folder_its_shell_checked():
+    """Review 3: /data is writable by system, which could rename our folder aside between two adb calls."""
+    load_cli()
+    import analog_menu as am
+    cmd = am.in_our_dir('./tgd.x uninstall --purge')
+    assert cmd.startswith("cd '/data/shramko-analog' || exit 1; [ \"$(stat -c '%u %g %a %F' .)\" = '0 0 700 directory' ]")
+    assert cmd.index('stat -c') < cmd.index('./tgd.x') and cmd.endswith('./tgd.x uninstall --purge')
+
+
+def test_install_refuses_folders_left_before_selinux(monkeypatch):
+    """Review 4: a tinkerglass whose tgd does not answer is refused before SELinux is switched."""
+    load_cli()
+    import analog_menu as am
+    calls = []
+    monkeypatch.setattr(am, '_need_menu', lambda adb: {'route': 'menu'})
+    monkeypatch.setattr(am, 'tgd_status', lambda adb: None)
+    monkeypatch.setattr(am, 'folders_left', lambda adb: ['/vendor/tinkerglass'])
+    monkeypatch.setattr(am, '_permissive', lambda adb, log: calls.append('permissive'))
+    with pytest.raises(am.AnalogMenuError, match='Remove clears it; nothing was changed'):
+        am._install(None, str(ZIP), True, None, None)
+    assert calls == []
 
 
 class Goggles:
     """Just enough of the goggles for pause and resume: tgd status, init services, the analog mod's files."""
 
     def __init__(self, st, services=('running', 'running'), flying=False, mode='1', healthy_after_start=True,
-                 mode_after='1'):
+                 mode_after='1', ours=(True, None), services_after_stop=None):
         self.st, self.flying, self.mode, self.mode_after = st, flying, mode, mode_after
+        self.ours, self.services_after_stop = ours, services_after_stop
         self.services = dict(zip(('dji_glasses', 'dji_sdrs_agent'), services))
         self.healthy_after_start, self.calls = healthy_after_start, []
 
@@ -502,6 +543,7 @@ class Goggles:
         monkeypatch.setattr(am, '_need_menu', lambda adb: {'route': 'menu'})
         monkeypatch.setattr(am, '_permissive', lambda adb, log: self.calls.append('permissive'))
         monkeypatch.setattr(am, 'tgd_status', lambda adb: self.st)
+        monkeypatch.setattr(am, 'ours_of', lambda adb, st, zip_path=None: self.ours)
         monkeypatch.setattr(am, 'SLEEP', lambda s: None)
         clock = iter(range(0, 10000))
         monkeypatch.setattr(am, 'CLOCK', lambda: next(clock))
@@ -510,6 +552,8 @@ class Goggles:
             self.calls.append(('%s %s' % (binary, args)).strip())
             if args == 'stop':
                 self.st = dict(self.st, session={'running': False, 'info': None})
+                if self.services_after_stop:
+                    self.services = dict(zip(('dji_glasses', 'dji_sdrs_agent'), self.services_after_stop))
                 return {'ok': True}
             if args == 'start --detach':
                 self.mode = self.mode_after
@@ -581,11 +625,34 @@ def test_resume_starts_it_from_this_pc(monkeypatch):
 def test_resume_that_fails_says_whether_analog_is_kept(monkeypatch):
     load_cli()
     import analog_menu as am
-    Goggles(dict(OUR_TGD, session={'running': False, 'info': None}), healthy_after_start=False,
-            mode_after='0').install(am, monkeypatch)
-    with pytest.raises(am.AnalogMenuError, match='O4') as e:
+    g = Goggles(dict(OUR_TGD, session={'running': False, 'info': None}), healthy_after_start=False,
+                mode_after='0').install(am, monkeypatch)
+    with pytest.raises(am.AnalogMenuError, match='was stopped.*O4') as e:
         am._resume(None, None)
     assert e.value.fields == {'mode_kept': False, 'was_running': False}
+    assert g.calls[-1] == am.TGD + ' stop'      # review 7: an unhealthy session does not stay running
+
+
+def test_resume_that_fails_and_leaves_dji_down_needs_a_power_cycle(monkeypatch):
+    load_cli()
+    import analog_menu as am
+    Goggles(dict(OUR_TGD, session={'running': False, 'info': None}), healthy_after_start=False,
+            services_after_stop=('stopped', 'running')).install(am, monkeypatch)
+    with pytest.raises(am.NeedsPowerCycle, match='dji_glasses') as e:
+        am._resume(None, None)
+    assert e.value.fields == {'mode_kept': True, 'was_running': False}
+
+
+@pytest.mark.parametrize('running', [False, True])
+def test_resume_refuses_a_tinkerglass_not_ours(monkeypatch, running):
+    """Review 5: resume never starts a tinkerglass this package did not install."""
+    load_cli()
+    import analog_menu as am
+    g = Goggles(OUR_TGD if running else dict(OUR_TGD, session={'running': False, 'info': None}),
+                ours=(False, 'other_tinkerglass')).install(am, monkeypatch)
+    with pytest.raises(am.Refusal, match='did not install') as e:
+        am._resume(None, None)
+    assert e.value.code == 'not_ours' and e.value.fields['ours_reason'] == 'other_tinkerglass' and g.calls == []
 
 
 @pytest.mark.parametrize('change, flying, code, word', [
@@ -688,3 +755,42 @@ def test_cli_failed_resume_keeps_mode_kept(monkeypatch, tmp_path, capsys):
                                               {'mode_kept': False, 'was_running': False}))
     rc, o = cli_main(cli, tmp_path, capsys, 'resume')
     assert rc == 1 and o['code'] == 'failed' and o['mode_kept'] is False and o['was_running'] is False, o
+
+
+@pytest.mark.parametrize('given, want', [
+    ({'code': 'o4_armed', 'was_running': False}, {'code': 'o4_armed', 'was_running': False}),
+    ({'code': 'rm -rf', 'ours': 'yes'}, {}),                                   # unknown code, wrong type: dropped
+    ({'ours': False, 'ours_reason': 'other_tinkerglass'}, {'ours': False, 'ours_reason': 'other_tinkerglass'}),
+    ({'ours_reason': 'made up'}, {}),
+    ({'session': {'running': True, 'healthy': True, 'mode': 'start'}},
+     {'session': {'running': True, 'healthy': True, 'mode': 'start'}}),
+    ({'session': {'running': True, 'healthy': True, 'mode': 'start', 'x': 1}}, {}),
+    ({'session': None, 'mode_kept': None}, {'session': None, 'mode_kept': None}),
+])
+def test_cli_keeps_only_menu_fields_of_their_own_type(given, want):
+    """Review 8: what analog_menu.py passes on is checked before it goes into the result."""
+    cli = load_cli()
+    assert cli.menu_fields(given) == want
+
+
+@pytest.mark.parametrize('rc, fields, want', [
+    (3, {'code': 'rm -rf', 'ours': 'x'}, {}),
+    (3, {'code': 'not_ours', 'ours': False}, {'code': 'not_ours', 'ours': False}),
+    (5, {'was_running': True}, {'was_running': True}),
+    (2, {'was_running': True}, {}),          # only exit codes 1, 3 and 5 come with fields
+])
+def test_run_menu_filters_the_fields_line(monkeypatch, rc, fields, want):
+    cli = load_cli()
+
+    def main(argv, out):
+        out(json.dumps({'menu_fields': fields}))
+        out('the sentence')
+        return rc
+    monkeypatch.setitem(sys.modules, 'analog_menu', type(sys)('analog_menu'))
+    sys.modules['analog_menu'].main = main
+
+    class Run:
+        def say(self, line):
+            pass
+    run = Run()
+    assert cli.run_menu(run, ['resume'])[0] == rc and run.fields == want

@@ -501,19 +501,24 @@ def leftovers(adb):
     """What a tinkerglass that no longer runs left behind: the empty mount point a Temporary try made once in
     /vendor, its folders in /data (also the older /data/vendor one), and a start line in the trigger files (read
     only when they can be read). Read-only."""
+    return folders_left(adb) + ['%s/%s' % (CACHE_DIR, n) for n in (trigger_marks(adb) or [])]
+
+
+def folders_left(adb):
+    """The folders of leftovers(), which a shell sees before SELinux is switched. Read-only."""
     roots = (VENDOR_ROOT, DATA_ROOT, LEGACY_DATA_ROOT)
     out = sh(adb, 'for p in %s; do [ -e "$p" ] && echo "$p"; done' % ' '.join(shq(r) for r in roots))
-    left = [ln.strip() for ln in out.splitlines() if ln.strip() in roots]
-    return left + ['%s/%s' % (CACHE_DIR, n) for n in (trigger_marks(adb) or [])]
+    return [ln.strip() for ln in out.splitlines() if ln.strip() in roots]
 
 
 def session_of(st):
     """{'running', 'healthy', 'mode'} of the tinkerglass session from a tgd status; mode 'boot' (started at power-on
     by init) or 'start' (started from a PC: it ends with adbd, see the contract), None when none runs."""
     sess = (st or {}).get('session') or {}
-    running = bool(sess.get('running'))
-    m = re.search(r'\bmode=(\w+)', sess.get('info') or '') if running else None
-    return {'running': running, 'healthy': is_healthy(st), 'mode': m.group(1) if m else None}
+    if not sess.get('running'):
+        return None
+    m = re.search(r'\bmode=(\w+)', sess.get('info') or '')
+    return {'running': True, 'healthy': is_healthy(st), 'mode': m.group(1) if m else None}
 
 
 def ours_of(adb, st, zip_path=None):
@@ -553,7 +558,9 @@ def _refuse_not_ours(adb, st, zip_path):
     ours, why = ours_of(adb, st, zip_path)
     if ours is False:
         raise Refusal('%s (%s): Remove takes it off with its settings, then Install puts ours on; nothing was changed'
-                      % (NOT_OURS_TEXT[why], st.get('dir') or '?'), code='not_ours', ours=False, ours_reason=why)
+                      % (NOT_OURS_TEXT[why], _clean(st.get('dir') or '?')[:80]), code='not_ours', ours=False,
+                      ours_reason=why)
+    return ours
 
 
 def _status(adb, zip_path=None):
@@ -639,6 +646,17 @@ def ensure_our_dir(adb):
     return OUR_DIR
 
 
+NOT_OUR_DIR = 'TG_NOT_OUR_DIR'
+
+
+def in_our_dir(cmd):
+    """`cmd` run inside OUR_DIR by one shell, after it checks that the folder it is in is root's with mode 0700: a
+    folder renamed aside and replaced after any earlier check cannot change where the command runs (review 3; /data
+    is writable by system)."""
+    return ("cd %s || exit 1; [ \"$(stat -c '%%u %%g %%a %%F' .)\" = '0 0 700 directory' ] || { echo %s; exit 1; }; %s"
+            % (shq(OUR_DIR), NOT_OUR_DIR, cmd))
+
+
 def _our_dir_ok(adb):
     """True when OUR_DIR is there as ensure_our_dir leaves it, under a parent it accepts. Read-only."""
     return _parent_ok(_stat(adb, OUR_PARENT)) and _stat(adb, OUR_DIR) == OURS and _stat(adb, OUR_DIR + '/backup') == OURS
@@ -649,7 +667,11 @@ def _backup_where(adb):
     written: anyone could have put it there, so it only names the install as ours, it restores nothing), else None."""
     if _our_dir_ok(adb) and sh(adb, '[ -f %s ] && echo YES' % shq(OUR_DIR + '/backup/manifest.json')).strip() == 'YES':
         return 'new'
-    if sh(adb, '[ -f %s ] && echo YES' % shq(OLD_OUR_DIR + '/backup/manifest.json')).strip() == 'YES':
+    try:
+        old = _stat(adb, OLD_OUR_DIR + '/backup/manifest.json')
+    except AnalogMenuError:
+        old = None
+    if old is not None and old[0] == 0 and old[3] == 'regular file':     # root's own, not a symlink (review 2)
         return 'old'
     return None
 
@@ -771,14 +793,18 @@ def _install(adb, zip_path, arm, backup_dir, log):
     p = _plan(bundle, ('analog',), FIRMWARE_MENU, arm)
     before = tgd_status(adb)        # read before any change: a refusal changes nothing, SELinux included
     if before is not None:      # a RAM try, an install of ours or the user's own tinkerglass (review M1)
-        _refuse_not_ours(adb, before, zip_path)
+        ours = _refuse_not_ours(adb, before, zip_path)
         raise Refusal('tinkerglass is already on these goggles (%s): End or Remove it first; nothing was changed'
-                      % state_word(before), ours=True)
-    _permissive(adb, log)
-    left = leftovers(adb)
+                      % state_word(before), ours=ours)
+    left = folders_left(adb)        # a tinkerglass whose tgd does not answer: refused before SELinux is switched
     if left:
         raise AnalogMenuError('an earlier tinkerglass left %s on these goggles: Remove clears it; nothing was changed'
                               % ', '.join(left))
+    _permissive(adb, log)
+    left = leftovers(adb)       # now with the start files, which only a permissive shell can read
+    if left:
+        raise AnalogMenuError('an earlier tinkerglass left %s on these goggles: Remove clears it; nothing else was '
+                              'changed (SELinux stays permissive until the goggles are switched off)' % ', '.join(left))
     pc_dir = backup_dir or default_backup_dir()
     backup(adb, pc_dir, log)
     notes = ['A copy of the two start files is on this PC in %s.' % pc_dir]
@@ -848,19 +874,19 @@ def _try(adb, zip_path, log):
     bundle = verify_bundle(zip_path)
     p = _plan(bundle, ('analog',), FIRMWARE_MENU, False)
     before = tgd_status(adb)        # read before any change: a refusal changes nothing, SELinux included
-    if before is not None:
-        _refuse_not_ours(adb, before, zip_path)
+    ours = _refuse_not_ours(adb, before, zip_path) if before is not None else None
     if before and not before.get('ram'):
         raise Refusal('Permanent is installed on these goggles: use it, or Remove it first; nothing was changed',
-                      ours=True)
+                      ours=ours)
     _permissive(adb, log)
-    if before is None:
+    if before is None:      # the start files can be read only now (review 4: so these say what did change)
         marks = trigger_marks(adb)
         if marks:
-            raise AnalogMenuError('%s still holds a tinkerglass start: Remove it first; nothing was changed' % ', '.join(marks))
+            raise AnalogMenuError('%s still holds a tinkerglass start: Remove it first; nothing else was changed '
+                                  '(SELinux stays permissive until the goggles are switched off)' % ', '.join(marks))
         if tinkerglass_guard.present():     # a removed one whose USB mode still runs until power-off
             raise AnalogMenuError("tinkerglass' USB mode still runs on these goggles: switch them off and on first; "
-                                  'nothing was changed')
+                                  'nothing else was changed (SELinux stays permissive until then)')
     if before and (before.get('session') or {}).get('running'):
         _say(log, 'Stopping the running tinkerglass session...')
         tgd_ok(adb, 'stop')
@@ -911,17 +937,18 @@ def uninstall(adb, log=None):
 
 
 def _read_manifest(adb):
-    """Our backup's manifest: OUR_DIR's, else one that v0.5.1 or older left in /data/local/tmp (only compared with,
-    never trusted for more). None when there is none."""
+    """(manifest, where): OUR_DIR's ('new'), else one that v0.5.1 or older left in /data/local/tmp ('old': anyone on
+    the goggles could have changed it, so it is only a hint). (None, None) when there is none."""
     where = _backup_where(adb)
     if where is None:
-        return None
-    out = sh(adb, 'cat %s 2>/dev/null' % shq((OUR_DIR if where == 'new' else OLD_OUR_DIR) + '/backup/manifest.json'))
+        return None, None
+    out = sh(adb, 'head -c 65536 %s 2>/dev/null' % shq((OUR_DIR if where == 'new' else OLD_OUR_DIR) +
+                                                         '/backup/manifest.json'))
     try:
         man = json.loads(out)
     except ValueError:
-        return None
-    return man if isinstance(man, dict) else None
+        return None, None
+    return (man, where) if isinstance(man, dict) else (None, None)
 
 
 def _uninstall(adb, log):
@@ -945,21 +972,28 @@ def _uninstall(adb, log):
     if src is None and not left:
         _say(log, 'Nothing is installed.')
     else:
-        copy = '%s/tgd.%s' % (ensure_our_dir(adb), uuid.uuid4().hex[:16])     # root 0700: no one can swap it
+        name = 'tgd.%s' % uuid.uuid4().hex[:16]
+        ensure_our_dir(adb)
         try:
             if src is None:     # its tgd is gone (RAM disk) or broken: the pinned bundle's tgd clears what is left,
                 # its start lines in the trigger files too (tgd uninstall always runs boot_trigger_remove)
                 _say(log, 'Clearing what is left: %s' % ', '.join(left))
                 with tempfile.TemporaryDirectory() as tmp:
                     local = Path(tmp) / 'tgd'
-                    local.write_bytes(verify_bundle(default_zip())['files']['bin/tgd'])
-                    adb.push(str(local), copy)
-                sh(adb, 'chmod 755 %s' % shq(copy))
-                src = copy
+                    data = verify_bundle(default_zip())['files']['bin/tgd']
+                    local.write_bytes(data)
+                    adb.push(str(local), '%s/%s' % (OUR_DIR, name))
+                run = 'set -- $(sha256sum ./%s) && [ "$1" = %s ] && chmod 700 ./%s && ./%s' % (name, _sha(data), name,
+                                                                                          name)
+                src = '%s/%s' % (OUR_DIR, name)
             else:
-                sh(adb, 'cp %s %s && chmod 755 %s' % (shq(src), shq(copy), shq(copy)))
+                run = 'cp %s ./%s && chmod 700 ./%s && ./%s' % (shq(src), name, name, name)
             _say(log, 'Removing tinkerglass...')
-            r = tgd_ok(adb, 'uninstall --purge', binary=shq(copy))     # settings too: back to the backup state
+            r = tgd(adb, 'uninstall --purge', binary=in_our_dir(run))     # settings too: back to the backup state
+            if not r.get('ok'):
+                raise AnalogMenuError('%s is not a folder of root with mode 0700: delete it as root, then Remove again'
+                                      % OUR_DIR if NOT_OUR_DIR in str(r.get('error'))
+                                      else str(r.get('error', 'tgd failed')))
         finally:
             sh(adb, 'rm -f %s/tgd.*' % OUR_DIR)      # only this module's copies of tgd (a fixed path, no quoting needed)
         left = r.get('left')
@@ -981,7 +1015,7 @@ def _uninstall(adb, log):
         problems.append('the start files in %s could not be read' % CACHE_DIR)
     for name in marks or []:
         problems.append('%s still holds the tinkerglass start' % name)
-    man = _read_manifest(adb)
+    man, where = _read_manifest(adb)
     kept = {os.path.basename(str(e.get('path'))): e.get('sha256_goggles') for e in (man or {}).get('files') or []
             if isinstance(e, dict)}
     for name in TRIGGER_FILES:
@@ -995,7 +1029,10 @@ def _uninstall(adb, log):
             # DJI's own reader rewrites upgrade_info at every boot: a change without our lines is theirs
             notes.append('%s changed since the backup, without any tinkerglass line in it.' % name)
         if not m and name in kept:
-            problems.append('%s from the backup is missing' % name)
+            if where == 'new':
+                problems.append('%s from the backup is missing' % name)
+            else:   # an older version's backup in /data/local/tmp: anyone could have written it (review 2)
+                notes.append('%s is missing, though the backup an older version left says it was there.' % name)
     for n in notes:
         _say(log, n)
     if problems:
@@ -1005,7 +1042,7 @@ def _uninstall(adb, log):
     if _backup_where(adb) == 'new':     # stock again and checked: our copies have done their job; Install takes new ones
         sh(adb, 'rm -f %s' % ' '.join(shq('%s/backup/%s' % (OUR_DIR, n)) for n in ('manifest.json',) + TRIGGER_FILES))
     _restore(adb, log)
-    return {'ok': True, 'state': 'not_installed', 'compared_with_backup': man is not None, 'notes': notes}
+    return {'ok': True, 'state': 'not_installed', 'compared_with_backup': where == 'new', 'notes': notes}
 
 
 def _boot(adb, log, fn, menu_only=False):
@@ -1114,22 +1151,30 @@ def _pause(adb, log):
         _say(log, "Nothing was running: the goggles already show DJI's own screen.")
         return {'ok': True, 'was_running': False, 'state': state_word(st), 'stock': stock_services(adb)}
     _say(log, 'Pausing: tinkerglass stops its apps and gives the screen back to DJI (up to 30 s)...')
-    r = tgd(adb, 'stop', timeout=90)        # a running session already made SELinux permissive: nothing to switch
+    after, svc = _stop_session(adb, 'paused', was_running=True)
+    _say(log, "Paused: DJI's screen and O4 run; the ANALOG choice and the start at power-on stay.")
+    return {'ok': True, 'was_running': True, 'state': state_word(after), 'stock': svc}
+
+
+def _stop_session(adb, what, **fields):
+    """`tgd stop` (a running session already made SELinux permissive), then wait until init runs both of DJI's
+    services again. (tgd status after, services). AnalogMenuError when the session still runs, NeedsPowerCycle when a
+    service is not back within STOCK_WAIT_S; both carry `fields`."""
+    r = tgd(adb, 'stop', timeout=90)
     after = tgd_status(adb)
     if after and (after.get('session') or {}).get('running'):
         raise AnalogMenuError('the tinkerglass session did not stop (%s): switch the goggles off and on'
-                              % (r.get('error') or 'still running'), was_running=True)
+                              % (r.get('error') or 'still running'), **fields)
     t0, svc = CLOCK(), stock_services(adb)
     while any(v != 'running' for v in svc.values()) and CLOCK() - t0 < STOCK_WAIT_S:
         SLEEP(1)
         svc = stock_services(adb)
     down = [k for k, v in svc.items() if v != 'running']
     if down:
-        raise NeedsPowerCycle("paused, but DJI's %s did not come back within %d s: switch the goggles off and on "
-                              '(analog starts again at power-on as before)' % (' and '.join(down), STOCK_WAIT_S),
-                              was_running=True)
-    _say(log, "Paused: DJI's screen and O4 run; the ANALOG choice and the start at power-on stay.")
-    return {'ok': True, 'was_running': True, 'state': state_word(after), 'stock': svc}
+        raise NeedsPowerCycle("%s, but DJI's %s did not come back within %d s: switch the goggles off and on "
+                              '(analog starts again at power-on as before)' % (what, ' and '.join(down), STOCK_WAIT_S),
+                              **fields)
+    return after, svc
 
 
 def resume(adb, log=None):
@@ -1149,6 +1194,7 @@ def _resume(adb, log):
         raise Refusal('the analog menu is not installed on these goggles: there is nothing to resume; nothing was changed')
     if st.get('ram'):
         raise Refusal('the Temporary mode runs on these goggles: resume is for the Permanent one; nothing was changed')
+    _refuse_not_ours(adb, st, None)         # never start a tinkerglass this package did not install (review 5)
     if (st.get('session') or {}).get('running'):
         _say(log, 'It already runs.')
         return {'ok': True, 'was_running': True, 'state': word, 'mode_kept': None, 'session': session_of(st)}
@@ -1170,8 +1216,11 @@ def _resume(adb, log):
         return {'ok': True, 'was_running': False, 'state': state_word(st), 'mode_kept': kept, 'session': session_of(st)}
     lost = '' if kept is not False else (' tinkerglass gave ANALOG up: at the next power-on the goggles start with '
                                          "DJI's O4; pick ANALOG again in Select Aircraft.")
-    raise AnalogMenuError('it did not become healthy within %d s; switch the goggles off and on to start it as at '
-                          'every power-on.%s' % (HEALTH_S + UI_SETTLE_S + 25, lost), mode_kept=kept, was_running=False)
+    _say(log, 'It did not become healthy: stopping it again (review 7)...')
+    _stop_session(adb, 'it did not become healthy and was stopped', mode_kept=kept, was_running=False)
+    raise AnalogMenuError("it did not become healthy within %d s and was stopped: DJI's screen and O4 run; switch the "
+                          'goggles off and on to start it as at every power-on.%s' % (HEALTH_S + UI_SETTLE_S + 25, lost),
+                          mode_kept=kept, was_running=False)
 
 
 # ----------------------------------------------------------------------------------------------- connect and CLI

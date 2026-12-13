@@ -4,7 +4,7 @@
 - `pause` and `resume` for the Permanent mode: DJI's own screen and O4 now, ANALOG again later, with no power-off and
   nothing uninstalled. See "Pause and resume" below.
 - `status` says whether the installed tinkerglass is this package's (`ours`, `ours_reason`) and how its session runs
-  (`session`). `install` and `try` refuse a tinkerglass this package did not install (`not_ours`) before any change.
+  (`session`). `install`, `try` and `resume` refuse a tinkerglass this package did not install (`not_ours`) before any change.
 - The backup of the start files and the copy of tinkerglass' tool that `remove` runs now live in `/data/shramko-analog`
   (root only, mode 0700), no longer in `/data/local/tmp`, where any program could change them. A backup an older
   version left in `/data/local/tmp/shramko-analog-menu` is only read, never changed or deleted.
@@ -87,7 +87,8 @@ at power-on, as before). With nothing running it changes nothing (`was_running: 
 adb's group on the goggles: **it ends when adb restarts on the goggles or their USB layout changes**, and the next
 power-on starts analog again as always. `resume` refuses (`o4_armed`) while the analog module last saw an O4
 aircraft armed: starting then would make tinkerglass give ANALOG up for O4. Disarm, switch the goggles off and on.
-If a resume is not healthy in time, the answer says whether the ANALOG choice is kept (`mode_kept`).
+If a resume is not healthy in time, it stops tinkerglass again, so DJI's screen and O4 run, and the answer says
+whether the ANALOG choice is kept (`mode_kept`).
 
 Both need the Permanent mode; the Temporary one is ended with `end`.
 

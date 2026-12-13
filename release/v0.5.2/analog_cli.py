@@ -74,6 +74,26 @@ VERBS = {
     'resume': ('resume', 'Analog runs again: ANALOG is in Select Aircraft.'),
 }
 MENU_FIELDS = ('ours', 'ours_reason', 'session', 'was_running', 'mode_kept')     # copied from analog_menu.py's answers
+OURS_REASONS = ('other_tinkerglass', 'other_mods', 'older_ours', 'no_backup')
+MENU_CODES = ('refused', 'not_ours', 'o4_armed')    # the refusal words analog_menu.py may pass on (exit code 3)
+
+
+def menu_fields(j):
+    """The fields of analog_menu.py's line before its sentence, each kept only with a value of its own type."""
+    out = {}
+    for k in ('ours', 'was_running', 'mode_kept'):
+        if j.get(k) is None or isinstance(j.get(k), bool):
+            out[k] = j.get(k)
+    if j.get('ours_reason') is None or j.get('ours_reason') in OURS_REASONS:
+        out['ours_reason'] = j.get('ours_reason')
+    sess = j.get('session')
+    if sess is None or (isinstance(sess, dict) and set(sess) == {'running', 'healthy', 'mode'}
+                        and isinstance(sess['running'], bool) and isinstance(sess['healthy'], bool)
+                        and sess['mode'] in (None, 'boot', 'start')):
+        out['session'] = sess
+    if j.get('code') in MENU_CODES:
+        out['code'] = j['code']
+    return {k: v for k, v in out.items() if k in j}
 SERIAL_RE = re.compile(r'[A-Za-z0-9._:][A-Za-z0-9._:-]{0,63}')      # an adb serial we pass on; never one that starts with '-'
 INCREMENTAL_RE = re.compile(r'[0-9]{1,12}')
 DJI_ASSISTANT = ('dji assistant 2.exe', 'djiservice.exe', 'djiservicecore.exe', 'djibrowser.exe')
@@ -328,13 +348,13 @@ def run_menu(run, argv):
             res = None
     err = '' if rc == 0 else (said[-1] if said else 'analog_menu.py ended with exit code %s' % rc)
     run.fields = {}
-    if rc != 0 and len(said) >= 2:      # analog_menu.main prints its fields as the line before the sentence
+    if rc in (1, 3, 5) and len(said) >= 2:      # analog_menu.main prints its fields as the line before the sentence
         try:
             j = json.loads(said[-2])
         except ValueError:
             j = None
         if isinstance(j, dict) and isinstance(j.get('menu_fields'), dict):
-            run.fields = j['menu_fields']
+            run.fields = menu_fields(j['menu_fields'])
     return rc, res, err
 
 
@@ -466,7 +486,7 @@ def main(argv=None):
         rc, res, err = run_menu(run, argv_menu)
         take(run.fields)
         if rc == 3:         # analog_menu.py refused before any change
-            raise Refused(err or 'analog_menu.py refused', code=str(run.fields.get('code') or 'refused'))
+            raise Refused(err or 'analog_menu.py refused', code=run.fields.get('code', 'refused'))
         if rc != 0:
             power = rc == 5     # done as far as it goes, but only a power-off and on brings the goggles back
             result.update(code='needs_power_cycle' if power else 'failed', text=err or 'analog_menu.py failed')
