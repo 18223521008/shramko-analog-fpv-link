@@ -28,7 +28,8 @@ function Say([string]$t) { if ($Json) { [Console]::Error.WriteLine($t) } else { 
 function Fail([string]$t, [int]$code = 3) {
   if ($Json) {
     $o = [ordered]@{ contract = 1; protocol = 'menu-cli/1'; version = 'v0.5.1-alpha'; verb = $Verb; ok = $false;
-                     code = 'refused'; text = $t; state = $null; run_dir = $null; result = $null }
+                     code = 'refused'; text = $t; state = $null; run_dir = $null; result = $null;
+                     tinkerglass_usb = $null }
     Write-Output ($o | ConvertTo-Json -Compress)
   } else { Write-Host ('STOPPED: ' + $t) -ForegroundColor Red; Write-Host ('Nothing was changed on your goggles. Help: ' + $Manifest.report_issue) }
   exit $code
@@ -83,7 +84,7 @@ if (-not (Test-Path $pyExe)) {
 }
 if (-not (Test-Path $pyExe)) { Fail 'Python was not found after unpacking.' }
 
-$cliArgs = @('-X', 'utf8', (Join-Path $Here 'analog_cli.py'), $Verb, '--adb', $adbExe)
+$cliArgs = @('-X', 'utf8', '-I', (Join-Path $Here 'analog_cli.py'), $Verb, '--adb', $adbExe)
 if ($AcceptRisk) { $cliArgs += '--accept-risk' }
 if ($Json) { $cliArgs += '--json' }
 if ($GogglesLinkSetup) { $cliArgs += @('--ggl-setup', $GogglesLinkSetup) }

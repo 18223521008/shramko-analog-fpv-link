@@ -3,7 +3,7 @@
 """Check the analog channel the way Shramko Goggles Link reads it (contract 1).
 
     python -X utf8 -I release/channel/verify_channel.py            # both published addresses
-    python -X utf8 -I release/channel/verify_channel.py --zips     # and every zip that is not withdrawn
+    python -X utf8 -I release/channel/verify_channel.py --zips --min-serial N   # and every zip; N = what you signed
     python -X utf8 -I release/channel/verify_channel.py --file analog-channel.json   # a local pair (.sig beside it)
 
 "People get the version" means: this passes on the raw address, the version is in the list of its firmware, and with
@@ -11,12 +11,14 @@
 reported, and a lower serial there is not an error.
 """
 import argparse
+import importlib.util
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import channel_lib as cl  # noqa: E402
-from sign_channel import fetch  # noqa: E402
+_spec = importlib.util.spec_from_file_location('shramko_sign_channel', Path(__file__).resolve().parent / 'sign_channel.py')
+_sign = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(_sign)      # by path: the script's folder stays off sys.path
+cl, fetch = _sign.cl, _sign.fetch
 
 
 def show(doc, key, where):

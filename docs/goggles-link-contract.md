@@ -33,12 +33,20 @@ skips pre-releases, and every analog release so far is one.
   Another set of keys means a new `contract` number.
 - Order in the program: size cap (256 KiB), then the signature over the fetched bytes, then ASCII JSON parsing, then
   the rules below. Nothing from an unverified file is used, logged as fact or shown.
-- `serial` only grows. The program stores the highest serial it has verified. A channel with a lower one is refused,
-  and the program keeps its cache.
+- `serial` only grows.
+  - The program stores the highest serial it has verified, together with the SHA-256 of those bytes, per `contract`
+    number.
+  - A channel with a lower serial is refused, and so is the same serial with other bytes. The program then keeps its
+    cache.
+  - Each Goggles Link release carries the serial that was live when it was built, as the floor for a fresh install.
+    So an old signed channel replayed to a new user cannot bring back a version withdrawn before that release.
+- The channel has no expiry date on purpose. A forgotten re-signing would switch the panel off for everyone. Stale
+  copies are handled by the serial, the floor above and `withdrawn`.
 
 ## The file
 
-ASCII JSON, keys sorted, one-space indent. Top level has exactly these keys:
+ASCII JSON, keys sorted, one-space indent, in exactly the form `channel_lib.dump` writes. Our tools refuse any
+other form. A program may skip that check: it trusts the signature. Top level has exactly these keys:
 
 | key | value |
 |---|---|
@@ -62,30 +70,45 @@ A version has exactly these keys:
 | `colour` | true or false |
 | `zip_url` | starts with `https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/download/` |
 | `zip_size`, `zip_sha256` | checked against the downloaded bytes before unpacking |
-| `entry` | `{"kind", "path", "protocol"}`, see below. `path` is from the zip's root |
-| `min_ggl_version` | the oldest Goggles Link that may run it, `1.7.1` |
+| `entry` | `{"kind", "path", "protocol"}`, see below. `path` is from the zip's root and ends in `analog_cli.py` (menu-cli/1) or `_oneclick/launcher.ps1` (oneclick/1) |
+| `min_ggl_version` | the oldest Goggles Link that may run it, `1.7.1`, compared as numbers |
 | `headline` | up to 120 characters |
 | `status_text` | up to 300 characters |
 | `limits` | up to 6 lines of up to 200 characters |
-| `notes_url` | starts with `https://github.com/AndriiShramko/shramko-analog-fpv-link/` |
+| `notes_url` | starts with `https://github.com/AndriiShramko/shramko-analog-fpv-link/`, then a plain path (letters, digits, `._-/`, no `.` or `..` parts) and an optional `#anchor` |
 
 Statuses:
 - **recommended**: the first one of a firmware is the default, and the big button runs it.
 - **test** and **old**: listed under "Other versions" with their label.
-- **withdrawn**: never shown and never run, even from the cache.
+- **withdrawn**: never shown and never run for `try` or `install`, even from the cache. A firmware may have every
+  version withdrawn: the panel then offers no version for it.
+- **What may run.** The program runs `try` and `install` only for a version that the highest verified channel lists
+  for the goggles' firmware and does not withdraw. A cached package that the channel no longer lists is not run.
 - A visible test button is allowed only for `status: test` with `modes` exactly `["temporary"]`. Never for a version
   with `permanent`.
 
-Texts are shown as plain text only (textContent): no HTML or Markdown, no links except `notes_url`. Each firmware
-has at least one recommended version.
+Texts are shown as plain text only (textContent): no HTML or Markdown, no links except `notes_url`. A firmware with
+any version that is not withdrawn has at least one recommended version.
+
+**Goggles that already have analog installed**:
+- The program runs `status`, `end`, `remove`, `boot-off` and `usb-off` with the firmware's recommended `menu-cli/1`
+  entry. Every recommended `menu-cli/1` version can do these on installs made by any earlier version.
+- If the firmware has no recommended version left (all withdrawn), the program may run only those five verbs from
+  the cached package of the version that made the install. Then the pilot can always take it off.
 
 ## The zip
 
-- Download only from `zip_url`, refuse a size above `zip_size`, compare size and sha256, then unpack into the
-  program's own folder.
-- Refuse members with `..`, an absolute path, a drive letter or a backslash, and anything but plain files and
-  folders (no links).
-- Run `entry.path` from that folder.
+- Download only from `zip_url`, refuse a size above `zip_size`, compare size and sha256.
+- Unpack into a new, empty folder of the program's own, named by `zip_sha256`.
+- Refuse these members:
+  - with `..`, `.`, an absolute path, a drive letter or a backslash;
+  - with a part that ends in a dot or a space, or that is a Windows device name (`CON`, `NUL`, `COM1`, ...);
+  - two names that are one file on Windows (compared without case);
+  - an Info-ZIP unicode path field (0x7075) or comment field (0x6375);
+  - anything but plain files and folders (no links).
+- Check the names your own unzipper will write, not only a library's list. The local header's name must equal the
+  central directory's. `channel_lib.check_zip` does all of this.
+- Run `entry.path` from that folder. Check the zip's sha256 again before each run from the cache.
 
 ## Entry protocols
 
@@ -97,7 +120,7 @@ has at least one recommended version.
 python -X utf8 analog_cli.py <verb> --json [--accept-risk] --adb <the program's adb> [--ggl-setup <installer>]
 ```
 
-- Python 3.9 or newer, standard library only.
+- Python 3.9 or newer, standard library only. Run it by full path with `-X utf8 -I`.
 - A program without its own Python runs `analog_menu.ps1 <verb> -Json [-AcceptRisk] [-GogglesLinkSetup <exe>]` in the
   same folder. It downloads a pinned adb and Python embed (SHA-256 in `tools.json`) once and calls the same CLI.
 - Verbs:
@@ -175,11 +198,11 @@ Order agreed on 13 December 2026:
 3. Edit `release/channel/channel-source.json`: add the version, and set the statuses of the others.
 4. Sign: `python -X utf8 -I release/channel/sign_channel.py release/channel/channel-source.json --out <folder>`.
    - It downloads every zip that is not withdrawn and checks it.
-   - It takes the published serial + 1.
+   - It takes one above the highest serial on the raw address, the CDN and every commit of the `channel` branch.
    - It writes the two files and verifies them.
 5. Put the two files on the `channel` branch and push.
-6. Check the result the way the program does: `python -X utf8 -I release/channel/verify_channel.py --zips`. A release
-   page on GitHub does not count as that check.
+6. Check the result the way the program does: `python -X utf8 -I release/channel/verify_channel.py --zips
+   --min-serial <the serial you signed>`. A release page on GitHub does not count as that check.
 7. Purge jsDelivr: `https://purge.jsdelivr.net/gh/AndriiShramko/shramko-analog-fpv-link@channel/analog-channel.json`.
 
 To withdraw a bad version, set `status: withdrawn` and publish with a new serial. Deleting the release does not take

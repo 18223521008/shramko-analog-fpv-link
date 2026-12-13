@@ -15,8 +15,9 @@ from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
 CH = Path(__file__).resolve().parents[1] / 'channel'
 sys.path.insert(0, str(CH))
-import channel_lib as cl  # noqa: E402
 import sign_channel  # noqa: E402
+
+cl = sign_channel.cl     # the very module the signer uses (it loads channel_lib by path)
 
 
 def make_zip(members):
@@ -74,6 +75,29 @@ def test_untrusted_key_refused(key):
         cl.verify_bytes(body, other.sign(cl.DOMAIN + body))
 
 
+def test_not_canonical_refused(key):
+    body = json.dumps(base_doc()).encode()
+    with pytest.raises(cl.ChannelError, match='canonical'):
+        cl.verify_bytes(body, key.sign(cl.DOMAIN + body))
+
+
+def test_same_serial_other_bytes_refused(key):
+    a = cl.dump(base_doc())
+    d = base_doc()
+    v16(d)['status_text'] = 'changed'
+    b = cl.dump(d)
+    seen = (5, hashlib.sha256(a).hexdigest())
+    cl.verify_bytes(a, key.sign(cl.DOMAIN + a), seen=seen)
+    with pytest.raises(cl.ChannelError, match='other bytes'):
+        cl.verify_bytes(b, key.sign(cl.DOMAIN + b), seen=seen)
+
+
+def test_all_withdrawn_firmware_allowed():
+    d = base_doc()
+    v16(d)['status'] = 'withdrawn'
+    cl.validate(d)
+
+
 def test_lower_serial_refused(key):
     body = cl.dump(base_doc())
     with pytest.raises(cl.ChannelError, match='lower'):
@@ -88,6 +112,13 @@ def v16(doc):
     (lambda d: v16(d).update(zip_url='https://evil.example/x.zip'), 'zip_url'),
     (lambda d: v16(d).update(zip_url=cl.ZIP_PREFIX + 'v1/../../x.zip'), 'zip_url'),
     (lambda d: v16(d).update(notes_url='https://github.com/someone/else'), 'notes_url'),
+    (lambda d: v16(d).update(notes_url=cl.NOTES_PREFIX + '../../attacker/x/releases/download/t/setup.exe'),
+     'notes_url'),
+    (lambda d: v16(d).update(notes_url=cl.NOTES_PREFIX + 'releases/tag/v1?x=1'), 'notes_url'),
+    (lambda d: v16(d).update(zip_url=cl.ZIP_PREFIX + 'v1/sub/x.zip'), 'zip_url'),
+    (lambda d: v16(d)['entry'].update(path='pkg/other.py'), 'entry'),
+    (lambda d: v16(d)['entry'].update(kind='powershell'), 'entry'),
+    (lambda d: d.update(published='2026-99-99T99:99:99Z'), 'published'),
     (lambda d: v16(d).update(headline='x' * 121), 'headline'),
     (lambda d: v16(d).update(status_text='a\x1bb'), 'status_text'),
     (lambda d: v16(d).update(limits=['x'] * 7), 'limits'),
@@ -124,6 +155,10 @@ def test_zip_ok():
     ({'pkg/../evil.py': 'x', 'pkg/run.py': 'x'}, 'pkg/run.py', 'unsafe'),
     ({'/abs.py': 'x', 'pkg/run.py': 'x'}, 'pkg/run.py', 'unsafe'),
     ({'pkg/other.py': 'x'}, 'pkg/run.py', 'not in the zip'),
+    ({'pkg/CON': 'x', 'pkg/run.py': 'x'}, 'pkg/run.py', 'unsafe'),
+    ({'pkg/nul.txt': 'x', 'pkg/run.py': 'x'}, 'pkg/run.py', 'unsafe'),
+    ({'pkg/x./y.txt': 'x', 'pkg/run.py': 'x'}, 'pkg/run.py', 'unsafe'),
+    ({'pkg/RUN.py': 'x', 'pkg/run.py': 'x'}, 'pkg/run.py', 'twice'),
 ])
 def test_zip_bad(members, entry, match):
     data = make_zip(members)
@@ -143,6 +178,42 @@ def test_zip_symlink_refused():
         cl.check_zip(data, version_for(data))
 
 
+def test_zip_duplicate_name_refused():
+    import warnings
+    buf = io.BytesIO()
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        with zipfile.ZipFile(buf, 'w') as z:
+            z.writestr('pkg/run.py', 'a')
+            z.writestr('pkg/run.py', 'b')
+    data = buf.getvalue()
+    with pytest.raises(cl.ChannelError, match='twice'):
+        cl.check_zip(data, version_for(data))
+
+
+def test_zip_unicode_path_extra_refused():
+    import struct
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, 'w') as z:
+        z.writestr('pkg/run.py', 'x')
+        info = zipfile.ZipInfo('pkg/a.txt')
+        name = b'../../evil.dll'
+        info.extra = struct.pack('<HHB', 0x7075, 5 + len(name), 1) + b'\0\0\0\0' + name
+        z.writestr(info, 'x')
+    data = buf.getvalue()
+    with pytest.raises(cl.ChannelError, match='second name'):
+        cl.check_zip(data, version_for(data))
+
+
+def test_zip_local_name_mismatch_refused():
+    data = bytearray(make_zip({'pkg/run.py': 'x', 'pkg/aaa.txt': 'x'}))
+    j = data.index(b'pkg/aaa.txt')                       # first occurrence is the local header's name
+    data[j:j + 11] = b'../aaa.txt\0'[:11]
+    data = bytes(data)
+    with pytest.raises(cl.ChannelError, match='cannot be read|unsafe'):
+        cl.check_zip(data, version_for(bytes(data)))
+
+
 def test_zip_wrong_hash():
     data = make_zip({'pkg/run.py': 'x'})
     v = version_for(data)
@@ -151,7 +222,7 @@ def test_zip_wrong_hash():
         cl.check_zip(data, v)
 
 
-def test_signer_end_to_end(key, tmp_path):
+def test_signer_end_to_end(key, tmp_path, monkeypatch):
     zips = tmp_path / 'zips'
     zips.mkdir()
     src = base_doc()
@@ -171,7 +242,8 @@ def test_signer_end_to_end(key, tmp_path):
     (tmp_path / 'seed').write_bytes(seed)
     out = tmp_path / 'out'
     rc = sign_channel.main([str(tmp_path / 'src.json'), '--out', str(out), '--key', str(tmp_path / 'seed'),
-                            '--serial', '7', '--zips', str(zips), '--published', '2026-12-13T15:00:00Z'])
+                            '--serial', '7', '--zips', str(zips), '--published', '2026-12-13T15:00:00Z',
+                            '--offline'])
     assert rc == 0
     doc, name = cl.verify_bytes((out / 'analog-channel.json').read_bytes(),
                                 (out / 'analog-channel.json.sig').read_bytes(), min_serial=7)
@@ -181,13 +253,25 @@ def test_signer_end_to_end(key, tmp_path):
     (zips / first['zip_url'].rsplit('/', 1)[1]).write_bytes(make_zip({first['entry']['path']: 'changed'}))
     out2 = tmp_path / 'out2'
     rc = sign_channel.main([str(tmp_path / 'src.json'), '--out', str(out2), '--key', str(tmp_path / 'seed'),
-                            '--serial', '8', '--zips', str(zips)])
+                            '--serial', '8', '--zips', str(zips), '--offline'])
     assert rc == 1 and not out2.exists()
+    # a serial not above what is published: nothing is signed
+    (zips / first['zip_url'].rsplit('/', 1)[1]).write_bytes(make_zip({first['entry']['path']: 'x'}))
+    monkeypatch.setattr(sign_channel, 'published_serial', lambda: 9)
+    out3 = tmp_path / 'out3'
+    rc = sign_channel.main([str(tmp_path / 'src.json'), '--out', str(out3), '--key', str(tmp_path / 'seed'),
+                            '--serial', '9', '--zips', str(zips)])
+    assert rc == 1 and not out3.exists()
+    rc = sign_channel.main([str(tmp_path / 'src.json'), '--out', str(out3), '--key', str(tmp_path / 'seed'),
+                            '--zips', str(zips)])
+    assert rc == 0
+    assert cl.verify_bytes((out3 / 'analog-channel.json').read_bytes(),
+                           (out3 / 'analog-channel.json.sig').read_bytes())[0]['serial'] == 10
 
 
 def test_signer_refuses_untrusted_key(tmp_path, monkeypatch):
     monkeypatch.setattr(cl, 'TRUSTED', {'someone': '00' * 32})
     (tmp_path / 'seed').write_bytes(b'\x01' * 32)
     rc = sign_channel.main([str(CH / 'channel-source.json'), '--out', str(tmp_path / 'o'), '--key',
-                            str(tmp_path / 'seed'), '--serial', '1'])
+                            str(tmp_path / 'seed'), '--serial', '1', '--offline'])
     assert rc == 1 and not (tmp_path / 'o').exists()
