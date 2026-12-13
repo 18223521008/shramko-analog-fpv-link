@@ -31,4 +31,7 @@ int  screen_timing(int *h, int *v);
 int  screen_stop(int h, int v);
 int  screen_start(void);
 void screen_close(void);
+#ifdef SHRAMKO_STANDALONE
+int  screen_panel(void);        /* Shramko v0.4 patch: the stop path's panel check, screen.c */
+#endif
 #endif

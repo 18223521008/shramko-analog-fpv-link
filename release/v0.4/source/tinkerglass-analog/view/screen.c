@@ -112,6 +112,12 @@ static int load(void) {
 }
 
 /* ---- the UI above us (core.display's lease, docs/mods.md) ---- */
+#ifdef SHRAMKO_STANDALONE
+/* Shramko v0.4 patch: no tinkerglass GUI above us, so there is no lease to take and no quick bar; the launcher holds
+ * the goggles (its lock) and DJI's liveview gives up the plane when no aircraft is linked. */
+static int lease_take(void) { return 0; }
+static void lease_give(void) {}
+#else
 static char g_lease_path[256], g_ack_path[256];
 
 static int lease_take(void) {
@@ -148,6 +154,7 @@ static void lease_give(void) {
     close(S.lease);
     S.lease = -1;
 }
+#endif
 
 /* ---- the plane ---- */
 /* Frames come back in order, but the ones the display skipped do not come back at all: when
@@ -339,3 +346,32 @@ void screen_close(void) {
     S.disp = S.dev = NULL;
     lease_give();
 }
+
+#ifdef SHRAMKO_STANDALONE
+/* Shramko v0.4 patch: `analog_view panel` for the launcher's stop path. A run that was killed (SIGKILL, power loss of
+ * the USB link) cannot reach screen_close(), so the panel may keep MODE_OWN; DJI's player would then go back to it
+ * without numbers (0 Hz, see the comment above MODE_OWN). This reads the mode and the timing, prints both, and puts
+ * the panel's default mode back only when the mode is MODE_OWN. Nothing else is touched. */
+int screen_panel(void) {
+    if (load() < 0) return -1;
+    uint32_t zero = 0, m[64] = { 0 }, t[64] = { 0 };
+    int r = H.device_open("/dev/dji_display", &zero, &S.dev);
+    if (!r) r = H.display_open(S.dev, &S.disp, 0);
+    if (r || !S.disp) { fprintf(stderr, "panel: display open: %d\n", r); if (S.dev) H.device_close(S.dev); S.dev = NULL; return -1; }
+    const int g = H.mode_get(S.disp, m), tg = H.timing_get(S.disp, t);
+    const double hz = !tg && t[T_H] && t[T_V] ? t[0] * 1e3 / ((double)t[T_H] * t[T_V]) : 0;
+    printf("panel: mode %u (get %d) | timing %u kHz, %u x %u, %.2f Hz (get %d)\n", m[0], g, t[0], t[T_H], t[T_V], hz, tg);
+    int rc = 0;
+    if (!g && m[0] == MODE_OWN) {
+        rc = mode_set(MODE_PANEL);
+        memset(m, 0, sizeof m);
+        const int g2 = H.mode_get(S.disp, m);
+        printf("panel: was MODE_OWN, set the panel's default: %d, mode now %u (get %d)\n", rc, m[0], g2);
+        if (!rc && (g2 || m[0] == MODE_OWN)) rc = -1;
+    } else printf("panel: not ours, untouched\n");
+    H.display_close(S.dev, &S.disp);
+    H.device_close(S.dev);
+    S.disp = S.dev = NULL;
+    return rc ? -1 : 0;
+}
+#endif

@@ -742,6 +742,11 @@ int main(int argc, char **argv) {
     if (argc == 3 && !strcmp(argv[1], "serve")) return service(TG_PATH_ANALOG_DIR, "/proc/self/exe", argv[2], &g_exit);
     if (argc == 3 && !strcmp(argv[1], "load")) return radio_load(argv[2], &g_exit) < 0 ? (radio_stock(1), 1) : 0;
     if (argc == 2 && !strcmp(argv[1], "stock")) return radio_stock(1) < 0;
+#ifdef SHRAMKO_STANDALONE
+    if (argc == 2 && !strcmp(argv[1], "panel")) return screen_panel() < 0;   /* Shramko v0.4 patch */
+    if (argc == 2 && !strcmp(argv[1], "version")) { puts("analog_view: tinkerglass f5042f0 (Copyright (c) 2026 Zuim, AGPL-3.0) + Shramko Analog FPV Link v0.4 patches\n"
+                                                                     "toolya \xe2\x80\x94 https://toolya.dev | natartos (grom-labs) | OpenDJI (MIT, LAP87) | see NOTICE.tinkerglass"); return 0; }
+#endif
     if (argc >= 3 && !strcmp(argv[1], "scan")) {
         const int r = scan(argv[2], argc > 3 && !strcmp(argv[3], "common"), &g_exit);
         return r == -2 ? SCAN_DEAF : r < 0;

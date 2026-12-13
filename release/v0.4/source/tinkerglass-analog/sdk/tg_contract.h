@@ -282,4 +282,24 @@
 #define TG_NETWORK_STOP_WAIT_MS 6000
 #define TG_NETWORK_UP_MS 90000
 
+#ifdef SHRAMKO_STANDALONE
+/* Shramko Analog FPV Link v0.4 (patch, see release/v0.4/source/PATCHES.md): analog_view runs without tinkerglass
+ * installed. Everything it may read or write lives in one folder under /data/local/tmp, which the launcher creates
+ * and removes; nothing under /vendor, /system or /data/tinkerglass. */
+#undef TG_PATH_DATA_ROOT
+#undef TG_PATH_CONFIG
+#undef TG_PATH_DATA
+#undef TG_PATH_STATE
+#undef TG_PATH_LOG
+#undef TG_PATH_RUN
+#undef TG_PATH_ANALOG_DIR
+#define TG_PATH_DATA_ROOT "/data/local/tmp/shramko-v04"
+#define TG_PATH_CONFIG "/data/local/tmp/shramko-v04/config"
+#define TG_PATH_DATA "/data/local/tmp/shramko-v04/data"
+#define TG_PATH_STATE "/data/local/tmp/shramko-v04/state"
+#define TG_PATH_LOG "/data/local/tmp/shramko-v04/log"
+#define TG_PATH_RUN "/data/local/tmp/shramko-v04/run"
+#define TG_PATH_ANALOG_DIR "/data/local/tmp/shramko-v04/data/analog"
+#endif
+
 #endif /* TG_CONTRACT_H */
