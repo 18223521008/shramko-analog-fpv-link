@@ -1,9 +1,11 @@
 # v0.4.1-alpha, temporary mode: a colour analog picture in DJI Goggles 3, started from a PC
 
-There are two modes. **The permanent mode** is the main way and is **in progress**: it lives in the goggles after you
-switch them off, and analog or DJI digital is chosen in the goggles' own menu (on firmware 01.00.1600 it is based on
-tinkerglass's install). **This release is the temporary mode**, for anyone who is afraid for their goggles: everything
-it does is wiped when you switch them off, and nothing stays in them.
+There are two modes. **The permanent mode** is the main way and is **in progress**: the menu install on firmware
+01.00.1600 (based on tinkerglass's install), which stays in the goggles after you switch them off; analog or DJI digital
+is chosen in the goggles' own menu. **The temporary mode** is for anyone who is afraid for their goggles: everything it
+does is wiped when you switch them off, and nothing stays in them. **This release is the temporary mode for firmware
+01.00.1400, from a PC.** On 01.00.1600 the temporary mode will be a RAM-only session in Shramko Goggles Link (coming).
+The launcher changed in v0.4.1 and has not yet been run on goggles.
 
 An analog 5.8 GHz drone camera, shown in colour inside DJI Goggles 3 by the goggles' own radio. No receiver module,
 nothing soldered. Alpha, **for the bench only, never to fly**. Read [SAFETY.md](../../SAFETY.md) and

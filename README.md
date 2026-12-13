@@ -14,11 +14,14 @@ FPV simulator. It is an independent, unofficial project — not made, endorsed o
 
 ## Two modes
 
-- **Permanent mode: the main way, in progress.** It lives in the goggles after you switch them off, and you switch
-  between analog and DJI digital in the goggles' own menu. I am building it now; on firmware 01.00.1600 it is based on
+- **Permanent mode: the main way, in progress.** The menu install on firmware 01.00.1600: it lives in the goggles after
+  you switch them off, and you switch between analog and DJI digital in the goggles' own menu. It is based on
   [tinkerglass](https://github.com/tinkerglass-org/tinkerglass)'s install, which already does this.
-- **Temporary mode: ready now** ([v0.4.1-alpha](release/v0.4/README.md)). For anyone who is afraid for their goggles:
-  a Windows PC starts it, everything is wiped when you switch the goggles off, and nothing stays in them.
+- **Temporary mode.** For anyone who is afraid for their goggles: everything is wiped when you switch them off, and
+  nothing stays in them.
+  - Firmware 01.00.1400: from a Windows PC ([v0.4.1-alpha](release/v0.4/README.md), a pre-release; the changed
+    launcher has not yet been run on goggles).
+  - Firmware 01.00.1600: a session that lives only in RAM, coming in Shramko Goggles Link.
 
 ## Download
 
@@ -95,7 +98,7 @@ That's all. And if you'd rather:
 > **Status, 2026-12-13: [v0.4.1-alpha](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/tag/v0.4.1-alpha) shows a drone camera's analog picture in colour inside DJI
 > Goggles 3, received by the goggles' own radio.** This is the temporary mode: started from a Windows PC, firmware 01.00.1400. In the test with a
 > drone on R1 (NTSC) the picture was clean: sync 100 %, noise 0 %. **In progress:** the permanent mode, with analog in the goggles'
-> own menu. **Not yet:** an automatic channel scan. The latency is not measured, so do not fly with it.
+> own menu, on firmware 01.00.1600. **Not yet:** an automatic channel scan. The latency is not measured, so do not fly with it.
 > **[Try it and test it](#try-it-and-test-it)** · What works and what does not:
 > **[docs/KNOWLEDGE.md](docs/KNOWLEDGE.md)** · The running log: [docs/STATUS.md](docs/STATUS.md).
 >

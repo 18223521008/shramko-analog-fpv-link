@@ -14,8 +14,10 @@ usable: everything we run on them is volatile or reversible.
   tinkerglass's analog engine (AGPL-3.0) on firmware 01.00.1400, inside the v0.3.1 start-up and restore code.
 - **Evidence:** drone run on 13 December, R1 5658 MHz, NTSC, from the PC: colour picture, sync 100 %, noise 0 %,
   losses 0 %, 60 fields per second, signal -23 to -35 dB, no shifted rows. Every run restored cleanly.
-- **Two modes:** this release is the temporary one (from a PC, nothing stays after power-off). The permanent one
-  (stays in the goggles, chosen in their menu) is in progress; tinkerglass on 01.00.1600 already does it.
+- **Two modes:** temporary (nothing stays after power-off): v0.4.1 from a PC on 01.00.1400, or a RAM-only session on
+  01.00.1600 (coming in Shramko Goggles Link). Permanent (stays in the goggles, chosen in their menu): the menu install
+  on 01.00.1600, in progress; tinkerglass already does it.
+- **Hardware:** the v0.4.1 launcher change has not yet been run on goggles. v0.3.1 stays the Latest one-click.
 - **Not done:** channel scan, latency measurement, PAL with a drone.
 
 ## Previous state (2026-12-11, afternoon): v0.3.1-alpha
