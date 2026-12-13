@@ -24,6 +24,13 @@
     "sha256": "61c3b2828a05e801c8b0f70abfd6df3d8af8c25dfd117d96aadb28f6f326f391",
     "bytes": 69576064
   },
+  "goggles_link": {
+    "1.7.0": "e8395676cd386c727aff69f3b5ea3103268f485db393d58b432500df0dabad2f",
+    "1.6.9": "628d84fab3d82a7c6810d8bead8bd10c0e16954f705e8230e22a59d52f8dd50b",
+    "1.6.8": "e626dfc34b201c2f2a1e6c541932721c6ea1f68e726e9b1f2b7e46d4ea1c7908",
+    "1.6.7": "e119ffd98f3e390a42ee9ca41394797732043e6ac9144e1855ece0ce5396c282",
+    "1.6.6": "def2c05aae8268c81945357067b5f7dfd152e72080079b6617139e07a189a385"
+  },
   "goggles_link_page": "https://drony-bydgoszcz.flyreelstudio.eu/en/dji-goggles/",
   "tested_goggles_link": "1.6.6",
   "report_issue": "https://github.com/AndriiShramko/shramko-analog-fpv-link/issues/57"
