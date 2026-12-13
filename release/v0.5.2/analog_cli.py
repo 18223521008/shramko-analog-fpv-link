@@ -509,6 +509,9 @@ def main(argv=None):
             text = "Nothing was running: the goggles already show DJI's own screen."
         elif verb == 'resume' and (res or {}).get('was_running') is True:
             text = 'Analog already runs: ANALOG is in Select Aircraft.'
+        elif verb == 'remove' and (res or {}).get('compared_with_backup') is False:
+            text = ('Removed: tinkerglass and its start lines are gone; no backup of this version was there to compare '
+                    'the start files with.')
         result.update(ok=True, code='done', state=state, result=res, text=text)
         st = res if isinstance(res, dict) and 'tgd' in res and 'state' in res else None
         if st is None:                  # a verb that changed the goggles: read where they are now (read-only)

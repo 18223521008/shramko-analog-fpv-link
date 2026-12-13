@@ -794,3 +794,11 @@ def test_run_menu_filters_the_fields_line(monkeypatch, rc, fields, want):
             pass
     run = Run()
     assert cli.run_menu(run, ['resume'])[0] == rc and run.fields == want
+
+
+@pytest.mark.parametrize('compared, word', [(True, 'checked against the backup'), (False, 'no backup of this version')])
+def test_cli_remove_says_what_it_compared_with(monkeypatch, tmp_path, capsys, compared, word):
+    cli = cli_against(monkeypatch, tmp_path, (0, {'ok': True, 'state': 'not_installed', 'compared_with_backup': compared,
+                                                  'notes': []}, '', {}))
+    rc, o = cli_main(cli, tmp_path, capsys, 'remove')
+    assert rc == 0 and o['code'] == 'done' and word in o['text']
