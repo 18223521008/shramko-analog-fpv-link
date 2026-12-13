@@ -105,4 +105,11 @@ _app/        release/v0.3.1 unchanged
 ## Release
 
 The zip and its `.sha256` (and the .exe with its `.sha256`, once it is published) are attached to the release. The
-release notes say what is signed (nothing) and what is not verified (the list above).
+release notes say what is not verified (the list above).
+
+After the zip is uploaded, sign it: `python release/sign_manifest.py --zip <zip> --tag <tag> --min-ggl-version
+<version> --key <path to the Ed25519 private key seed, kept outside this repo>`. Upload the two files it writes,
+`analog-manifest.json` and `analog-manifest.json.sig`, as release assets alongside the zip. Shramko Goggles Link's
+in-app Analog receiver button fetches `releases/latest/download/analog-manifest.json` (and its `.sig`) to find and
+verify the current release without a program rebuild; a release with no manifest is invisible to that button, so a
+release meant to replace the pinned fallback inside Goggles Link needs this step.
