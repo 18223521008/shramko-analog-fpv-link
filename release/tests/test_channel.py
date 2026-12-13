@@ -1,0 +1,193 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Offline checks of the analog channel (contract 1): signature with domain separation, every rule, zip checks and
+the signer end to end with a throwaway key. Run: python -X utf8 -m pytest -q release/tests/test_channel.py"""
+import copy
+import hashlib
+import io
+import json
+import sys
+import zipfile
+from pathlib import Path
+
+import pytest
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+
+CH = Path(__file__).resolve().parents[1] / 'channel'
+sys.path.insert(0, str(CH))
+import channel_lib as cl  # noqa: E402
+import sign_channel  # noqa: E402
+
+
+def make_zip(members):
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, 'w') as z:
+        for name, data in members.items():
+            z.writestr(name, data)
+    return buf.getvalue()
+
+
+def base_doc():
+    src = json.loads((CH / 'channel-source.json').read_text(encoding='utf-8'))
+    src.pop('_note')
+    return dict(src, type=cl.TYPE, contract=1, serial=5, published='2026-12-13T15:00:00Z')
+
+
+@pytest.fixture
+def key(monkeypatch):
+    k = Ed25519PrivateKey.generate()
+    pub = k.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw).hex()
+    monkeypatch.setattr(cl, 'TRUSTED', {'test-key': pub})
+    return k
+
+
+def test_source_is_valid():
+    cl.validate(base_doc())
+
+
+def test_trusted_keys_are_the_agreed_ones():
+    assert cl.TRUSTED == {
+        'mainpc-2026-12': 'e0ccf3d058580853d959675e989da6e4b1081f663fe6afdb6ba32a33be1a3071',
+        'laptop-2026-12': 'a4e84f41879d8f2e76a616d1dd4efe615136be3a72c770658a84e0ff20b05400'}
+
+
+def test_roundtrip_and_tamper(key):
+    body = cl.dump(base_doc())
+    sig = key.sign(cl.DOMAIN + body)
+    doc, name = cl.verify_bytes(body, sig)
+    assert name == 'test-key' and doc['serial'] == 5
+    bad = body.replace(b'"recommended"', b'"recommendeD"', 1)
+    with pytest.raises(cl.ChannelError, match='no trusted key'):
+        cl.verify_bytes(bad, sig)
+
+
+def test_no_domain_no_trust(key):
+    body = cl.dump(base_doc())
+    with pytest.raises(cl.ChannelError, match='no trusted key'):
+        cl.verify_bytes(body, key.sign(body))       # a manifest-style signature over the plain bytes
+
+
+def test_untrusted_key_refused(key):
+    body = cl.dump(base_doc())
+    other = Ed25519PrivateKey.generate()
+    with pytest.raises(cl.ChannelError, match='no trusted key'):
+        cl.verify_bytes(body, other.sign(cl.DOMAIN + body))
+
+
+def test_lower_serial_refused(key):
+    body = cl.dump(base_doc())
+    with pytest.raises(cl.ChannelError, match='lower'):
+        cl.verify_bytes(body, key.sign(cl.DOMAIN + body), min_serial=6)
+
+
+def v16(doc):
+    return doc['firmwares'][0]['versions'][0]
+
+
+@pytest.mark.parametrize('change, match', [
+    (lambda d: v16(d).update(zip_url='https://evil.example/x.zip'), 'zip_url'),
+    (lambda d: v16(d).update(zip_url=cl.ZIP_PREFIX + 'v1/../../x.zip'), 'zip_url'),
+    (lambda d: v16(d).update(notes_url='https://github.com/someone/else'), 'notes_url'),
+    (lambda d: v16(d).update(headline='x' * 121), 'headline'),
+    (lambda d: v16(d).update(status_text='a\x1bb'), 'status_text'),
+    (lambda d: v16(d).update(limits=['x'] * 7), 'limits'),
+    (lambda d: d['firmwares'][1]['versions'][1].update(status='great'), 'status must be'),
+    (lambda d: v16(d).update(modes=['permanent', 'permanent']), 'modes'),
+    (lambda d: v16(d).update(extra=1), 'exactly'),
+    (lambda d: v16(d)['entry'].update(path='../x.py'), 'entry'),
+    (lambda d: v16(d)['entry'].update(kind='exe'), 'entry'),
+    (lambda d: v16(d).update(zip_sha256='A' * 64), 'zip_sha256'),
+    (lambda d: v16(d).update(status='old'), 'recommended'),
+    (lambda d: d['firmwares'][0].update(incremental='32055'), 'incremental'),
+    (lambda d: d.update(type='other'), 'type'),
+    (lambda d: d.update(serial=0), 'serial'),
+    (lambda d: d.update(serial=True), 'serial'),
+])
+def test_rules(change, match):
+    d = copy.deepcopy(base_doc())
+    change(d)
+    with pytest.raises(cl.ChannelError, match=match):
+        cl.validate(d)
+
+
+def version_for(data, entry='pkg/run.py'):
+    return {'version': 'v9.9.9', 'zip_size': len(data), 'zip_sha256': hashlib.sha256(data).hexdigest(),
+            'entry': {'kind': 'python', 'path': entry, 'protocol': 'menu-cli/1'}}
+
+
+def test_zip_ok():
+    data = make_zip({'pkg/run.py': 'print(1)', 'pkg/README.md': 'x'})
+    cl.check_zip(data, version_for(data))
+
+
+@pytest.mark.parametrize('members, entry, match', [
+    ({'pkg/../evil.py': 'x', 'pkg/run.py': 'x'}, 'pkg/run.py', 'unsafe'),
+    ({'/abs.py': 'x', 'pkg/run.py': 'x'}, 'pkg/run.py', 'unsafe'),
+    ({'pkg/other.py': 'x'}, 'pkg/run.py', 'not in the zip'),
+])
+def test_zip_bad(members, entry, match):
+    data = make_zip(members)
+    with pytest.raises(cl.ChannelError, match=match):
+        cl.check_zip(data, version_for(data, entry))
+
+
+def test_zip_symlink_refused():
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, 'w') as z:
+        z.writestr('pkg/run.py', 'x')
+        info = zipfile.ZipInfo('pkg/link')
+        info.external_attr = (0o120777 << 16)
+        z.writestr(info, '/etc/passwd')
+    data = buf.getvalue()
+    with pytest.raises(cl.ChannelError, match='plain file'):
+        cl.check_zip(data, version_for(data))
+
+
+def test_zip_wrong_hash():
+    data = make_zip({'pkg/run.py': 'x'})
+    v = version_for(data)
+    v['zip_sha256'] = '0' * 64
+    with pytest.raises(cl.ChannelError, match='sha256'):
+        cl.check_zip(data, v)
+
+
+def test_signer_end_to_end(key, tmp_path):
+    zips = tmp_path / 'zips'
+    zips.mkdir()
+    src = base_doc()
+    for k in ('type', 'contract', 'serial', 'published'):
+        src.pop(k)
+    for fw in src['firmwares']:
+        for v in fw['versions']:
+            data = make_zip({v['entry']['path']: 'x'})
+            name = v['zip_url'].rsplit('/', 1)[1]
+            (zips / name).write_bytes(data)
+            v.update(zip_size=len(data), zip_sha256=hashlib.sha256(data).hexdigest())
+    (tmp_path / 'src.json').write_text(json.dumps(src), encoding='utf-8')
+    seed = key.private_bytes_raw() if hasattr(key, 'private_bytes_raw') else None
+    if seed is None:
+        from cryptography.hazmat.primitives.serialization import NoEncryption, PrivateFormat
+        seed = key.private_bytes(Encoding.Raw, PrivateFormat.Raw, NoEncryption())
+    (tmp_path / 'seed').write_bytes(seed)
+    out = tmp_path / 'out'
+    rc = sign_channel.main([str(tmp_path / 'src.json'), '--out', str(out), '--key', str(tmp_path / 'seed'),
+                            '--serial', '7', '--zips', str(zips), '--published', '2026-12-13T15:00:00Z'])
+    assert rc == 0
+    doc, name = cl.verify_bytes((out / 'analog-channel.json').read_bytes(),
+                                (out / 'analog-channel.json.sig').read_bytes(), min_serial=7)
+    assert doc['serial'] == 7 and name == 'test-key'
+    # a zip that changed after the source was written: nothing is signed
+    first = src['firmwares'][0]['versions'][0]
+    (zips / first['zip_url'].rsplit('/', 1)[1]).write_bytes(make_zip({first['entry']['path']: 'changed'}))
+    out2 = tmp_path / 'out2'
+    rc = sign_channel.main([str(tmp_path / 'src.json'), '--out', str(out2), '--key', str(tmp_path / 'seed'),
+                            '--serial', '8', '--zips', str(zips)])
+    assert rc == 1 and not out2.exists()
+
+
+def test_signer_refuses_untrusted_key(tmp_path, monkeypatch):
+    monkeypatch.setattr(cl, 'TRUSTED', {'someone': '00' * 32})
+    (tmp_path / 'seed').write_bytes(b'\x01' * 32)
+    rc = sign_channel.main([str(CH / 'channel-source.json'), '--out', str(tmp_path / 'o'), '--key',
+                            str(tmp_path / 'seed'), '--serial', '1'])
+    assert rc == 1 and not (tmp_path / 'o').exists()
