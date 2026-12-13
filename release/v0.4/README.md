@@ -1,4 +1,9 @@
-# v0.4.0-alpha: a colour analog picture in DJI Goggles 3, started from a PC
+# v0.4.1-alpha, temporary mode: a colour analog picture in DJI Goggles 3, started from a PC
+
+There are two modes. **The permanent mode** is the main way and is **in progress**: it lives in the goggles after you
+switch them off, and analog or DJI digital is chosen in the goggles' own menu (on firmware 01.00.1600 it is based on
+tinkerglass's install). **This release is the temporary mode**, for anyone who is afraid for their goggles: everything
+it does is wiped when you switch them off, and nothing stays in them.
 
 An analog 5.8 GHz drone camera, shown in colour inside DJI Goggles 3 by the goggles' own radio. No receiver module,
 nothing soldered. Alpha, **for the bench only, never to fly**. Read [SAFETY.md](../../SAFETY.md) and
@@ -14,14 +19,14 @@ firmware 01.00.1400, started from a PC. See [NOTICE.md](NOTICE.md) and [source/P
 |---|---|
 | Colour picture in the goggles, started from a Windows PC | works |
 | Firmware 01.00.1400 (DJI Goggles 3 only) | the only firmware it runs on |
-| Choosing analog in the goggles' own menu | not yet |
-| Starting by itself when the goggles switch on | not yet |
+| Choosing analog in the goggles' own menu | permanent mode, in progress |
+| Staying in the goggles after power-off | permanent mode, in progress |
 | Automatic channel scan | not in v0.4: you give the frequency (v0.3.1 scans, but its picture is grey) |
 | PAL camera | not tried with a drone |
 | Mac, Goggles 2, Integra, N3 | not supported |
 | Latency | not measured yet |
 
-**Is your firmware 01.00.1600?** Then use [tinkerglass](https://github.com/tinkerglass-org/tinkerglass) itself: it
+**Is your firmware 01.00.1600?** Then look at [tinkerglass](https://github.com/tinkerglass-org/tinkerglass) itself: it
 already adds analog to the goggles' Select Aircraft menu and needs no PC after the install.
 
 ## What was checked
@@ -43,9 +48,9 @@ came back and there were no new crash dumps. That is one drone, one channel, one
 
 ## Run it
 
-1. Download `analog-v0.4.0-alpha.zip` from
-   [the release](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/tag/v0.4.0-alpha), check the
-   SHA-256 shown there, unzip it. Open Git Bash in the folder `analog-v0.4.0-alpha/v0.4`.
+1. Download `analog-v0.4.1-alpha.zip` from
+   [the release](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/tag/v0.4.1-alpha), check the
+   SHA-256 shown there, unzip it. Open Git Bash in the folder `analog-v0.4.1-alpha/v0.4`.
 2. If `adb` is not on your PATH, tell the script where it is:
    `export ANALOG_ADB=/c/platform-tools/adb.exe`
 3. Switch the goggles on, connect them to the PC, wait for the DJI screen. Switch the drone on.
@@ -63,6 +68,9 @@ came back and there were no new crash dumps. That is one drone, one channel, one
 7. Switch the goggles off and on before you use them with a DJI drone.
 
 Common race-band frequencies: R1 5658, R2 5695, R3 5732, R4 5769, R5 5806, R6 5843, R7 5880, R8 5917. F4 is 5800.
+
+The script exits with 0 after `RESTORED`, with 5 if the restore failed, and with another code when it refused to
+start. Changed since 0.4.0: these exit codes, and the files may be replaced while it runs without breaking the run.
 
 ## If something goes wrong
 

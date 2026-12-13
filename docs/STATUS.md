@@ -8,14 +8,15 @@ work in progress lives on the branch
 and a glass-to-glass latency of at most 20 ms (ideally under 10 ms, 5 ms as the dream). The goggles must stay
 usable: everything we run on them is volatile or reversible.
 
-## Now (2026-12-13): v0.4.0-alpha, a colour picture started from a PC
+## Now (2026-12-13): v0.4.1-alpha, a colour picture started from a PC
 
-- **Released:** [v0.4.0-alpha](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/tag/v0.4.0-alpha) (alpha, bench) ([release README](../release/v0.4/README.md)):
+- **Released:** [v0.4.1-alpha](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/tag/v0.4.1-alpha) (alpha, bench) ([release README](../release/v0.4/README.md)):
   tinkerglass's analog engine (AGPL-3.0) on firmware 01.00.1400, inside the v0.3.1 start-up and restore code.
 - **Evidence:** drone run on 13 December, R1 5658 MHz, NTSC, from the PC: colour picture, sync 100 %, noise 0 %,
   losses 0 %, 60 fields per second, signal -23 to -35 dB, no shifted rows. Every run restored cleanly.
-- **Not done:** analog choice in the goggles' menu, autostart, channel scan, latency measurement, PAL with a drone.
-  tinkerglass on 01.00.1600 already switches from the goggles' menu.
+- **Two modes:** this release is the temporary one (from a PC, nothing stays after power-off). The permanent one
+  (stays in the goggles, chosen in their menu) is in progress; tinkerglass on 01.00.1600 already does it.
+- **Not done:** channel scan, latency measurement, PAL with a drone.
 
 ## Previous state (2026-12-11, afternoon): v0.3.1-alpha
 

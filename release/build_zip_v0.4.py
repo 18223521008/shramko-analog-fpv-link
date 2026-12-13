@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Build the release zip of v0.4.0-alpha and print its SHA-256.
+"""Build the release zip of v0.4.1-alpha and print its SHA-256.
 
     python -X utf8 -I release/build_zip_v0.4.py <output folder>
 
-The zip holds analog-v0.4.0-alpha/v0.4 and analog-v0.4.0-alpha/v0.3.1 (v0.4 uses v0.3.1's start-up and restore code).
+The zip holds analog-v0.4.1-alpha/v0.4 and analog-v0.4.1-alpha/v0.3.1 (v0.4 uses v0.3.1's start-up and restore code).
 It takes the files git tracks, as committed at HEAD (so a checkout's line endings cannot change it), and it is
 reproducible: sorted names, a fixed date, mode 0755 for scripts and programs, 0644 for the rest. It refuses to build
 when a program differs from the SHA-256 pinned in analog_v04.sh or a v0.3.1 file differs from its SHA256SUMS.txt.
@@ -15,7 +15,7 @@ import subprocess
 import sys
 import zipfile
 
-NAME = "analog-v0.4.0-alpha"
+NAME = "analog-v0.4.1-alpha"
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATE = (2026, 12, 13, 0, 0, 0)
 
