@@ -8,7 +8,25 @@ work in progress lives on the branch
 and a glass-to-glass latency of at most 20 ms (ideally under 10 ms, 5 ms as the dream). The goggles must stay
 usable: everything we run on them is volatile or reversible.
 
-## Now (2026-12-13): v0.5.0-alpha, analog in the goggles' own menu on 01.00.1600
+## Now (2026-12-13, evening): v0.5.1-alpha, installable from Shramko Goggles Link
+
+- **Released:** [v0.5.1-alpha](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/tag/v0.5.1-alpha) ([release README](../release/v0.5.1/README.md)),
+  `analog-v0.5.1-alpha.zip` sha256 `570d9d16e2cef25622d6fd1a2daa2a6a9259019d3d74838fecda057f327ce741` (1731189 bytes,
+  built twice from the same commit with the same result). No Git Bash: `analog_cli.py` with `--json` gives Shramko Goggles
+  Link one result line with machine codes. `install` leaves tinkerglass' own USB mode off.
+- **Version channel:** the signed list `analog-channel.json` on the [`channel`](https://github.com/AndriiShramko/shramko-analog-fpv-link/tree/channel) branch, serial 1
+  ([contract](goggles-link-contract.md)). 01.00.1600: v0.5.1-alpha recommended; 01.00.1400: v0.4.2-alpha recommended,
+  v0.3.1-alpha old. A new analog version reaches Goggles Link without a new Goggles Link. Checked the way the program
+  reads it, on both addresses (GitHub raw and jsDelivr), with all three zips downloaded and their sha256 compared.
+- **Evidence (DJI Goggles 3, 01.00.1600, 13 December):** with an earlier build, a real power-off and on (Permanent
+  started by itself) and a drone: the channel search found it in 12 s on R1 5658 MHz, NTSC. With this exact zip:
+  `status` and `usb-off` both `done`, `on_at_power_on`, healthy, USB mode off.
+- **Safety:** an independent security review of the branch before the build (2 medium, 10 low findings). Fixed in the
+  release; what is left, with reasons: [#140](https://github.com/AndriiShramko/shramko-analog-fpv-link/issues/140).
+- **Not done:** `install` with this exact zip (its new step `tgd usb off` was run through `usb-off`); latency not
+  measured; one pair of goggles.
+
+## Earlier the same day: v0.5.0-alpha, analog in the goggles' own menu on 01.00.1600
 
 - **Released:** [v0.5.0-alpha](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/tag/v0.5.0-alpha) ([release README](../release/v0.5/README.md)):
   ANALOG in *Select Aircraft* on firmware 01.00.1600, two modes. Temporary (`try`): tinkerglass in a RAM disk, nothing
