@@ -12,14 +12,22 @@ FPV simulator. It is an independent, unofficial project — not made, endorsed o
 > **Use at your own risk.** Unofficial, not made or supported by DJI, no warranty, bench only. Read
 > [SAFETY.md](SAFETY.md) and [DISCLAIMER.md](DISCLAIMER.md) before you run anything.
 
+## Two modes
+
+- **Permanent mode: the main way, in progress.** It lives in the goggles after you switch them off, and you switch
+  between analog and DJI digital in the goggles' own menu. I am building it now; on firmware 01.00.1600 it is based on
+  [tinkerglass](https://github.com/tinkerglass-org/tinkerglass)'s install, which already does this.
+- **Temporary mode: ready now** ([v0.4.1-alpha](release/v0.4/README.md)). For anyone who is afraid for their goggles:
+  a Windows PC starts it, everything is wiped when you switch the goggles off, and nothing stays in them.
+
 ## Download
 
-**Colour picture, run from a Windows PC (v0.4.0-alpha, 13 December):**
-[analog-v0.4.0-alpha.zip](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/download/v0.4.0-alpha/analog-v0.4.0-alpha.zip)
+**Temporary mode, colour, run from a Windows PC (v0.4.1-alpha, 13 December):**
+[analog-v0.4.1-alpha.zip](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/download/v0.4.1-alpha/analog-v0.4.1-alpha.zip)
 (alpha, bench only — sha256 `c582b461eeb2003137ec762bb925a3a4e8103e700156e625a1e68eb68ef4933b`). Steps and limits:
 [release/v0.4/README.md](release/v0.4/README.md). You type a few commands in Git Bash and give your camera's frequency.
 
-**Windows, one click (black-and-white, v0.3.1):** [download the zip](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/latest/download/Shramko-Analog-FPV-Link-oneclick-v0.3.1-alpha.zip)
+**Temporary mode, one click on Windows (black-and-white, v0.3.1):** [download the zip](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/latest/download/Shramko-Analog-FPV-Link-oneclick-v0.3.1-alpha.zip)
 (alpha, bench only — sha256 `9198c795008b288470b5d296d4908bb473a560d2c83a6346d66b5bd1bd1200d9`), unzip it, double-click
 `START-HERE-WINDOWS.cmd`, answer its plain-words questions. A live run needs DJI Goggles 3 on USB; the dry run needs none.
 
@@ -27,8 +35,8 @@ FPV simulator. It is an independent, unofficial project — not made, endorsed o
 and press its "Analog receiver" button — it runs this same package for you, from inside the app. That button ships with
 the app's next release ([PR #301](https://github.com/AndriiShramko/shramko-goggles-link/pull/301), not out yet).
 
-**Goggles on firmware 01.00.1600?** Use [tinkerglass](https://github.com/tinkerglass-org/tinkerglass): it adds analog
-to the goggles' own Select Aircraft menu, with no PC after the install. Our v0.4 runs tinkerglass's engine on 01.00.1400.
+**Goggles on firmware 01.00.1600?** [tinkerglass](https://github.com/tinkerglass-org/tinkerglass) already adds analog
+to the goggles' own Select Aircraft menu, with no PC after the install. Our v0.4.1 runs tinkerglass's engine on 01.00.1400.
 
 **Mac:** the dry run works today, in Terminal: `bash analog_start.sh --dry` (no goggles needed). A live run on a Mac
 isn't supported yet — see [#29](https://github.com/AndriiShramko/shramko-analog-fpv-link/issues/29) if you'd like to help.
@@ -81,10 +89,10 @@ That's all. And if you'd rather:
 
 ## Where it is now
 
-> **Status, 2026-12-13: [v0.4.0-alpha](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/tag/v0.4.0-alpha) shows a drone camera's analog picture in colour inside DJI
-> Goggles 3, received by the goggles' own radio.** Started from a Windows PC, firmware 01.00.1400. In the test with a
-> drone on R1 (NTSC) the picture was clean: sync 100 %, noise 0 %. **Not yet:** switching to analog in the goggles'
-> menu, starting by itself, an automatic channel scan. The latency is not measured, so do not fly with it.
+> **Status, 2026-12-13: [v0.4.1-alpha](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/tag/v0.4.1-alpha) shows a drone camera's analog picture in colour inside DJI
+> Goggles 3, received by the goggles' own radio.** This is the temporary mode: started from a Windows PC, firmware 01.00.1400. In the test with a
+> drone on R1 (NTSC) the picture was clean: sync 100 %, noise 0 %. **In progress:** the permanent mode, with analog in the goggles'
+> own menu. **Not yet:** an automatic channel scan. The latency is not measured, so do not fly with it.
 > **[Try it and test it](#try-it-and-test-it)** · What works and what does not:
 > **[docs/KNOWLEDGE.md](docs/KNOWLEDGE.md)** · The running log: [docs/STATUS.md](docs/STATUS.md).
 >
@@ -101,13 +109,13 @@ That's all. And if you'd rather:
 
 ![A drone camera's colour analog picture with the flight controller's readouts, as shown in DJI Goggles 3](docs/journal/img/2026-12-13-v04-colour-in-goggles.png)
 
-*13 December: the colour picture of v0.4.0-alpha, a snapshot of what the Goggles 3 panel was showing (the monitor on my
+*13 December: the colour picture of v0.4.1-alpha, a snapshot of what the Goggles 3 panel was showing (the monitor on my
 desk is blurred).*
 
 ## Try it and test it
 
-**Colour (v0.4.0-alpha):** follow [release/v0.4/README.md](release/v0.4/README.md). In short: unzip the
-[release zip](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/tag/v0.4.0-alpha), open Git Bash in its `v0.4` folder, and with the goggles on USB run
+**Temporary mode, colour (v0.4.1-alpha):** follow [release/v0.4/README.md](release/v0.4/README.md). In short: unzip the
+[release zip](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/tag/v0.4.1-alpha), open Git Bash in its `v0.4` folder, and with the goggles on USB run
 `bash analog_v04.sh start --accept-risk --freq <MHz> --seconds 600`. The rest of this section is the older v0.3.1,
 black-and-white, with a one-click package and a dry run.
 
@@ -151,7 +159,7 @@ brick your goggles, and what I cannot promise: [SAFETY.md](SAFETY.md).
 Full list with numbers and dead ends: **[docs/KNOWLEDGE.md](docs/KNOWLEDGE.md)**.
 
 **Works today**
-- **Colour** ([v0.4.0-alpha](release/v0.4/README.md), bench only, started from a PC): tinkerglass's radio hook, colour
+- **Colour** ([v0.4.1-alpha](release/v0.4/README.md), bench only, started from a PC): tinkerglass's radio hook, colour
   decoder and display writer, built from source for 01.00.1400. One drone test on 13 December: sync 100 %, noise 0 %,
   60 fields per second. The points below are about our own v0.2 to v0.3.1 path.
 - **A live picture without the rolling wave** ([v0.3.1-alpha](release/v0.3.1/README.md), bench only): a drone's
@@ -172,7 +180,7 @@ Full list with numbers and dead ends: **[docs/KNOWLEDGE.md](docs/KNOWLEDGE.md)**
 - **Bands on fast turns:** about 18 % of the rows are not refreshed in a field, so on a fast pan the screen splits into
   horizontal bands that lag. [#58](https://github.com/AndriiShramko/shramko-analog-fpv-link/issues/58).
 - **Black-and-white** in v0.3.1 and in the one-click package (v0.4 has colour).
-- **No menu in the goggles and no autostart yet:** every version is started from a PC.
+- **The permanent mode is not ready yet:** every released version is the temporary mode, started from a PC.
 - **Range:** the gain is fixed at 0, tested up to 5 m. Far away you may need `--gain` higher; an automatic gain is
   planned.
 - **Lost lines:** about 9000 of NTSC's 15734 lines per second reach the screen.

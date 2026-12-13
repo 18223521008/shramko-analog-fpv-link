@@ -19,9 +19,9 @@ under 10 ms if we can. A change that buys picture quality with latency states it
 
 ## Where it stands
 
-**13 December: [v0.4.0-alpha](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/tag/v0.4.0-alpha)**
+**13 December: [v0.4.1-alpha](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/tag/v0.4.1-alpha)**
 ([release README](../release/v0.4/README.md)) shows a **colour** picture, started from a PC on 01.00.1400: tinkerglass's
-engine (AGPL-3.0). One drone test: sync 100 %, noise 0 %. No menu switching, no autostart, latency not measured.
+engine (AGPL-3.0). One drone test: sync 100 %, noise 0 %. This is the temporary mode; the permanent one (in the goggles' menu) is in progress. Latency not measured.
 The paragraph and the tables below are about our own v0.1 to v0.3.1 path.
 
 [v0.3.1-alpha](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/tag/v0.3.1-alpha) (alpha, bench, [release README](../release/v0.3.1/README.md)): a picture in one eyepiece
@@ -86,7 +86,7 @@ calmly, bands that lag on fast turns, black-and-white. **Latency is not proven.*
 | **A rolling wave when the camera moves** (seen by eye, v0.2) | PC model (synthetic pan, our decoder and writer code, a 100.08 Hz panel), then the same pan replayed on the goggles, GoPro at the right eyepiece | Two causes. (1) The wave: `fmask` leaves a 4 ms hole every 16 ms in the old capture ring, it climbs about 10.7 lines per field (23 % of shown rows 2+ fields old). (2) A tear: `--front` draws into the scanned buffer (29.7 % of refreshes). A ring without the window plus `--fsync`: 0.3 % old rows, no tear, +4.8 ms. On the goggles: old ring + `--front` breaks the bar in every frame; new ring + `--fsync` keeps it straight with small notches (891 of 893 fields pushed at row 109 or later, 0 errors) | **WORKS**: in a replay on the goggles and live with a drone (v0.3, 11 December) |
 | **Fat and thin bars flash now and then** (v0.3.0) | With the drone on, whole bands sat at the wrong height or could not be read | The ring C dump writer stalls 1-7 ms while there is a signal and did not mark it; the decoder spliced across the holes. Fix: the hook marks stalls (TM), daemon r13gw, `dec7=64` | **MOSTLY FIXED** in v0.3.1 ([#45](https://github.com/AndriiShramko/shramko-analog-fpv-link/issues/45)): replay on the goggles lost H 468 to 0, unplaced lines 58036 to 127; live rows 82 % (66 % before). |
 | **Bands lag on fast turns** (v0.3.1) | Seen by eye: the screen splits into horizontal bands on fast pans | About 18 % of rows are not refreshed in a field: the capture still loses air ([#46](https://github.com/AndriiShramko/shramko-analog-fpv-link/issues/46)) and the writer keeps the old rows ([#47](https://github.com/AndriiShramko/shramko-analog-fpv-link/issues/47)) | **OPEN** [#58](https://github.com/AndriiShramko/shramko-analog-fpv-link/issues/58). |
-| Colour | v0.4.0-alpha runs tinkerglass's colour decoder; our own decoder has none | Colour with v0.4, black-and-white with v0.3.1 | **WORKS** in v0.4 (one drone test) |
+| Colour | v0.4.1-alpha runs tinkerglass's colour decoder; our own decoder has none | Colour with v0.4, black-and-white with v0.3.1 | **WORKS** in v0.4 (one drone test) |
 | Which gain far from the drone | Index 0 tested up to 5 m only | `--gain N` for tests; an automatic gain is the plan | **OPEN** |
 | Checking DJI's gain after the stop | Read r25 30 s after our exit, in DJI's digital mode | DJI's own automatic gain moves the live value (6, 8, 22, 40 within seconds, no writes of ours). Check the gain table and that no value of ours is left | **WORKS** |
 | Lines damaged in one part of every capture ring | Mapped noisy rows to ring position on a recording | 66 % of them fell where the radio's own DMA writes (about a quarter of the ring). Decoder r12 `fmask` skips it: noisy lines -71 % | **WORKS**; recovering those rows is **OPEN** |

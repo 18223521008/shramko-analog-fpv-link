@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# analog_v04.sh - Shramko Analog FPV Link v0.4-alpha (test build): the tinkerglass analog pipeline (radio hook, colour
+# analog_v04.sh - Shramko Analog FPV Link v0.4.1-alpha (test build): the tinkerglass analog pipeline (radio hook, colour
 # FM/CVBS decoder, line-paced display writer; built here from source, see source/PATCHES.md) run inside the v0.3.1
 # safety envelope (risk gate, lock, Goggles Link service mode, SELinux step, firmware gate, restore, RESTORED line).
 # SPDX-License-Identifier: AGPL-3.0-or-later. DJI Goggles 3, firmware 01.00.1400. Bench and research use only.
@@ -42,12 +42,12 @@ fi
 
 V04=$(cd "$(dirname "${BASH_SOURCE[0]}")" && { pwd -W 2>/dev/null || pwd; })
 . "$V04/../v0.3.1/analog_common.sh"       # lock, adb wrapper A(), service mode, SELinux step, firmware gate, say/sum
-VERSION=v0.4-alpha
+VERSION=v0.4.1-alpha
 T4=/data/local/tmp/shramko-v04
 AV_SHA=380711a000d15fe1906610657fa5d9c2e48179710a2fd0bd058cf9a2f9395c70     # bin/analog_view (source/build_v04.sh)
 HK_SHA=d52d5c1910dbbfdee762645f209389c77e8b5cf911cda16824519173bb3e3445     # bin/radio_hook.bin
 GU_SHA=d39df8efb118d97f8a0a0778d2b466a92688b49c3331f88b2b6cd26bdf05282c     # bin/libshramko_gui.so (source/gui_hide)
-UI_SWAPPED=0; UI_T0=0
+UI_SWAPPED=0; UI_T0=0; RESTORE_BAD=0
 out_dir "-v04-$VERB"
 
 # Shramko Goggles Link turns on service mode. Only an installer with a known SHA-256 is ever run (the list of the
@@ -140,13 +140,18 @@ stop4() { # stop our program, DJI's radio firmware back, panel mode checked, our
   else [ -z "${PID0:-}" ] || [ "$(hv end pid)" = "$PID0" ] || msg="$msg dji_glasses-pid-changed($PID0->$(hv end pid))"; fi
   [ -z "${CORE0:-}" ] || [ "$(hv end cores)" = "$CORE0" ] || { ok=0; msg="$msg new-crash-dump"; }
   [ -z "${TIM0:-}" ] || [ "$(hv end timing)" = "$TIM0" ] || msg="$msg timing-differs"
+  [ "$ok" = 1 ] || RESTORE_BAD=1
   if [ "$ok" = 1 ]; then sum "RESTORED: DJI radio firmware and panel back${msg:+ (note:$msg)}; service mode and SELinux stay until you power the goggles off"
   else sum "!!! NOT FULLY RESTORED:$msg - power the goggles off and on (everything v0.4 changes is undone by a reboot)"; fi
   CLEAN=1; }
 on_exit4() { local rc=$?; trap '' INT TERM
   [ "$TOUCHED" = 1 ] && [ "$CLEAN" != 1 ] && stop4
+  # exit code: 0 after RESTORED (also when you stopped it with Ctrl+C), 5 when the restore failed, else what stopped it
+  [ "$rc" = 130 ] && [ "$CLEAN" = 1 ] && rc=0
+  [ "$RESTORE_BAD" = 1 ] && rc=5
   free_lock; echo "output: $O"; exit $rc; }
 
+{ # read whole before it runs: replacing this file during a run cannot break the run
 take_lock "$VERB"
 trap on_exit4 EXIT; trap 'exit 130' INT TERM
 host_gate4
@@ -190,3 +195,5 @@ sum "live: $(tr -d '\r' < "$O/live.txt" | tail -3 | tr '\n' ' ' | cut -c1-200)"
 A pull "$T4/run/radio.log" "$O/radio.log" > /dev/null 2>&1 && sum "radio.log: $(grep -c . "$O/radio.log") lines | last: $(tail -1 "$O/radio.log" | tr -d '\r' | cut -c1-220)"
 health live_end
 stop4
+exit 0
+}
