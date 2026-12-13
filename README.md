@@ -39,13 +39,14 @@ Link, which these programs run, closes DJI Assistant 2 by force; that can cut an
 **Testers with 01.00.1400 wanted:** a one-click package of the colour version, v0.4.2-alpha, is out as a test build.
 It has **not yet been run on goggles**: [how to test it](https://github.com/AndriiShramko/shramko-analog-fpv-link/issues/134).
 
-**Temporary mode, one click on Windows (black-and-white, v0.3.1):** [download the zip](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/latest/download/Shramko-Analog-FPV-Link-oneclick-v0.3.1-alpha.zip)
+**Temporary mode, one click on Windows (black-and-white, v0.3.1):** [download the zip](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/download/v0.3.1-alpha-oneclick/Shramko-Analog-FPV-Link-oneclick-v0.3.1-alpha.zip)
 (alpha, bench only — sha256 `9198c795008b288470b5d296d4908bb473a560d2c83a6346d66b5bd1bd1200d9`), unzip it, double-click
 `START-HERE-WINDOWS.cmd`, answer its plain-words questions. A live run needs DJI Goggles 3 on USB; the dry run needs none.
 
 **Don't want to run a script?** Install [Shramko Goggles Link](https://github.com/AndriiShramko/shramko-goggles-link)
-and press its "Analog receiver" button — it runs this same package for you, from inside the app. That button ships with
-the app's next release ([PR #301](https://github.com/AndriiShramko/shramko-goggles-link/pull/301), not out yet).
+and press its "Analog receiver" button: it picks the right analog version for your goggles' firmware from the
+[signed list of versions](docs/goggles-link-contract.md) and installs it from inside the app. The button ships with
+Shramko Goggles Link 1.7.1, not out yet.
 
 **Goggles on firmware 01.00.1600: analog in the goggles' own menu (v0.5.1-alpha, 13 December):**
 [analog-v0.5.1-alpha.zip](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/download/v0.5.1-alpha/analog-v0.5.1-alpha.zip)
