@@ -13,7 +13,9 @@ It is also the entry that Shramko Goggles Link runs (docs/goggles-link-contract.
     python analog_cli.py boot-off --accept-risk [--json]  keep it installed, do not start it at power-on (boot-on: again)
 
 Options: --adb PATH (default: adb on PATH), --ggl-setup PATH (a Shramko Goggles Link installer, run only when its
-SHA-256 is one listed below, to turn on service mode), --out DIR (run folder), --lock DIR, --serial SERIAL.
+SHA-256 is one listed below, to turn on service mode), --out DIR (run folder), --lock DIR, --serial SERIAL,
+--expect-device SERIAL and --expect-incremental N (refuse before any change when the one adb device is another one),
+--label TEXT (a run label echoed in the result and the run folder's name).
 With --json the last line of standard output is one JSON object (contract menu-cli/1); the log goes to standard error.
 Exit codes: 0 done, 1 failed, 2 the risk was not accepted, 3 refused (nothing was changed), 64 wrong arguments.
 """
@@ -22,6 +24,7 @@ import hashlib
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -31,6 +34,7 @@ from pathlib import Path
 
 VERSION = 'v0.5.1-alpha'
 PROTOCOL = 'menu-cli/1'
+PINNED_BUNDLE = '0.3.0-dev-f5042f0'     # the tinkerglass this package installs: any other version is not ours
 HERE = Path(__file__).resolve().parent
 MENU_DIR = HERE / 'menu' / 'orchestrator'
 BUNDLE_DIR = HERE / 'menu' / 'goggles-mods' / 'dist-tinkerglass'
@@ -208,6 +212,23 @@ def free_lock(lock):
         pass
 
 
+def power_fields(st, usb_config):
+    """From a status result and the goggles' sys.usb.config: tinkerglass' USB mode now and at the next power-on, whether
+    the goggles are stock right now, and whether a power-off and on is still needed to reach what they will settle to
+    (a Temporary that runs, a removed version still in memory, a USB layout that changes at the next power-on)."""
+    import analog_menu  # noqa: E402 - loaded by run_menu before this is called
+    st = st if isinstance(st, dict) else {}
+    tgd = st.get('tgd') if isinstance(st.get('tgd'), dict) else None
+    state = st.get('state')
+    usb = analog_menu.usb_summary(tgd)
+    now = ('tinkerglass' in usb_config) if usb_config is not None else usb['now']
+    session = bool(((tgd or {}).get('session') or {}).get('running'))
+    stock_now = state == 'not_installed' and not now and not session
+    needs = (state in ('leftovers', 'temporary_until_power_off') or bool(now) != bool(usb['at_power_on'])
+             or (session and state != 'on_at_power_on'))
+    return {'now': now, 'at_power_on': usb['at_power_on']}, stock_now, bool(needs)
+
+
 def run_menu(run, argv):
     """analog_menu.main in this process; returns (rc, its result dict or None, the error line or '')."""
     sys.path.insert(0, str(MENU_DIR))
@@ -244,14 +265,22 @@ def main(argv=None):
                     os.path.join(os.environ.get('TMP') or os.environ.get('TEMP') or '/tmp',
                                  'shramko-analog-goggles.lock'))
     ap.add_argument('--serial')
+    ap.add_argument('--expect-device')
+    ap.add_argument('--expect-incremental')
+    ap.add_argument('--label', default='')
     try:
         a = ap.parse_args(argv)
     except SystemExit as e:
         return 64 if e.code else 0
+    if a.label and not re.fullmatch(r'[A-Za-z0-9._-]{1,40}', a.label):
+        print('--label: 1 to 40 of A-Z a-z 0-9 . _ -', file=sys.stderr)
+        return 64
     verb = a.verb
     menu_cmd, done_text = VERBS[verb]
     result = {'contract': 1, 'protocol': PROTOCOL, 'version': VERSION, 'verb': verb, 'ok': False, 'code': 'failed',
-              'text': '', 'state': None, 'run_dir': None, 'result': None, 'tinkerglass_usb': None}
+              'text': '', 'state': None, 'run_dir': None, 'result': None, 'tinkerglass_usb': None,
+              'stock_now': None, 'needs_power_cycle': None, 'firmware': None, 'pinned_bundle': PINNED_BUNDLE,
+              'label': a.label or None}
 
     def finish(rc):
         if run.dir:
@@ -267,7 +296,8 @@ def main(argv=None):
         result.update(code='needs_risk', text='%s changes the goggles: read README.md, then add --accept-risk' % verb)
         return finish(2)
 
-    out_dir = Path(a.out) if a.out else HERE / 'runs' / ('%s-%s' % (time.strftime('%Y%m%d-%H%M%S'), verb))
+    out_dir = Path(a.out) if a.out else HERE / 'runs' / ('%s-%s%s' % (time.strftime('%Y%m%d-%H%M%S'), verb,
+                                                                       '-' + a.label if a.label else ''))
     try:
         out_dir.mkdir(parents=True, exist_ok=True)
         run.dir = out_dir
@@ -286,12 +316,28 @@ def main(argv=None):
         take_lock(lock, verb)
         have_lock = True
         run.say('Shramko Analog FPV Link %s: %s (run folder %s)' % (VERSION, verb, out_dir))
-        devs = bring_up_adb(run, a.adb, a.ggl_setup) if not a.serial else [a.serial]
+        devs = bring_up_adb(run, a.adb, a.ggl_setup)
         if len(devs) != 1:
             raise Refused('more than one adb device: leave only the DJI Goggles 3 connected')
+        if a.serial and devs[0] != a.serial:
+            raise Refused('the adb device is %s, not %s' % (devs[0], a.serial), code='wrong_device')
+        if a.expect_device and devs[0] != a.expect_device:
+            raise Refused('the adb device is %s, not the expected %s: nothing was changed' % (devs[0], a.expect_device),
+                          code='wrong_device')
         rc, model = adb_cmd(a.adb, '-s', devs[0], 'shell', 'ulimit -c 0; getprop ro.product.device')
         if rc != 0 or 'zv902' not in model:
             raise Refused('the adb device is not a DJI Goggles 3 (e3t_zv902)', code='not_goggles3')
+        rc, inc = adb_cmd(a.adb, '-s', devs[0], 'shell', 'ulimit -c 0; getprop ro.build.version.incremental')
+        result['firmware'] = inc.strip() if rc == 0 else None
+        if a.expect_incremental and result['firmware'] != a.expect_incremental:
+            raise Refused('the goggles have firmware build %s, not the expected %s: nothing was changed'
+                          % (result['firmware'], a.expect_incremental), code='wrong_device')
+
+        def settle(st):
+            """The power fields from a status result, with the USB layout read from the goggles themselves."""
+            rc_u, cfg = adb_cmd(a.adb, '-s', devs[0], 'shell', 'ulimit -c 0; getprop sys.usb.config')
+            usb, stock, needs = power_fields(st, cfg.strip() if rc_u == 0 else None)
+            result.update(tinkerglass_usb=usb, stock_now=stock, needs_power_cycle=needs)
         base = [menu_cmd, '--adb', a.adb, '--serial', devs[0],
                 '--zip', str(BUNDLE_DIR / 'tinkerglass-0.3.0-dev-f5042f0.zip')]
         if verb == 'end':       # end only a Temporary (or what one left); a Permanent install is removed by remove
@@ -302,6 +348,7 @@ def main(argv=None):
             if state == 'not_installed':
                 result.update(ok=True, code='done', state=state,
                               text='Nothing of ours runs or is left on the goggles.')
+                settle(st)
                 return finish(0)
             if state not in ('temporary_until_power_off', 'leftovers'):
                 raise Refused('the goggles have the Permanent mode (state %s): use remove to take it off' % state)
@@ -315,9 +362,16 @@ def main(argv=None):
         state = (res or {}).get('state')
         text = done_text or 'State of the goggles: %s.' % state
         result.update(ok=True, code='done', state=state, result=res, text=text)
-        if isinstance(res, dict) and 'tgd' in res:      # status and the boot and usb verbs: tinkerglass' USB mode
-            import analog_menu  # noqa: E402 - loaded by run_menu above
-            result['tinkerglass_usb'] = analog_menu.usb_summary(res['tgd'])
+        st = res if isinstance(res, dict) and 'tgd' in res and 'state' in res else None
+        if st is None:                  # a verb that changed the goggles: read where they are now (read-only)
+            rc2, st, err2 = run_menu(run, ['status'] + base[1:])
+            if rc2 != 0:
+                st = None
+                run.say('status after %s failed: %s' % (verb, err2))
+            elif state is None:
+                result['state'] = (st or {}).get('state')
+        if st is not None:
+            settle(st)
         run.say('DONE: %s' % verb)
         return finish(0)
     except Refused as e:

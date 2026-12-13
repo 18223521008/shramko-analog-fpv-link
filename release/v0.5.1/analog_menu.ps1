@@ -9,7 +9,8 @@
 # from its official address into -ToolsDir and checked against the SHA-256 in tools.json; then runs analog_cli.py
 # with the same command. It never closes DJI Assistant 2: close it yourself first. Read README.md first.
 # Switches: -AcceptRisk, -Json, -ToolsDir <folder> (default %LOCALAPPDATA%\ShramkoAnalogFPVLink\tools),
-# -GogglesLinkSetup <installer>, -Offline (use only tools already there).
+# -GogglesLinkSetup <installer>, -Offline (use only tools already there), -ExpectDevice <adb serial>,
+# -ExpectIncremental <firmware build>, -Label <run label> (passed to analog_cli.py as --expect-device and so on).
 [CmdletBinding()]
 param(
   [Parameter(Position = 0)][string]$Verb = '',
@@ -17,6 +18,9 @@ param(
   [switch]$Json,
   [string]$ToolsDir = '',
   [string]$GogglesLinkSetup = '',
+  [string]$ExpectDevice = '',
+  [string]$ExpectIncremental = '',
+  [string]$Label = '',
   [switch]$Offline
 )
 $ErrorActionPreference = 'Stop'
@@ -29,7 +33,8 @@ function Fail([string]$t, [int]$code = 3) {
   if ($Json) {
     $o = [ordered]@{ contract = 1; protocol = 'menu-cli/1'; version = 'v0.5.1-alpha'; verb = $Verb; ok = $false;
                      code = 'refused'; text = $t; state = $null; run_dir = $null; result = $null;
-                     tinkerglass_usb = $null }
+                     tinkerglass_usb = $null; stock_now = $null; needs_power_cycle = $null; firmware = $null;
+                     pinned_bundle = '0.3.0-dev-f5042f0'; label = $null }
     Write-Output ($o | ConvertTo-Json -Compress)
   } else { Write-Host ('STOPPED: ' + $t) -ForegroundColor Red; Write-Host ('Nothing was changed on your goggles. Help: ' + $Manifest.report_issue) }
   exit $code
@@ -88,5 +93,8 @@ $cliArgs = @('-X', 'utf8', '-I', (Join-Path $Here 'analog_cli.py'), $Verb, '--ad
 if ($AcceptRisk) { $cliArgs += '--accept-risk' }
 if ($Json) { $cliArgs += '--json' }
 if ($GogglesLinkSetup) { $cliArgs += @('--ggl-setup', $GogglesLinkSetup) }
+if ($ExpectDevice) { $cliArgs += @('--expect-device', $ExpectDevice) }
+if ($ExpectIncremental) { $cliArgs += @('--expect-incremental', $ExpectIncremental) }
+if ($Label) { $cliArgs += @('--label', $Label) }
 & $pyExe @cliArgs
 exit $LASTEXITCODE

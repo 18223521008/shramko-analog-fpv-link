@@ -26,6 +26,7 @@ TRUSTED = {     # raw 32-byte Ed25519 public keys; one valid signature is enough
     'mainpc-2026-12': 'e0ccf3d058580853d959675e989da6e4b1081f663fe6afdb6ba32a33be1a3071',
     'laptop-2026-12': 'a4e84f41879d8f2e76a616d1dd4efe615136be3a72c770658a84e0ff20b05400',
 }
+PERMANENT_KEYS = {'mainpc-2026-12'}     # a channel offering a Permanent version must be signed by one of these
 STATUSES = ('recommended', 'test', 'old', 'withdrawn')
 MODES = ('temporary', 'permanent')
 ENTRIES = {('python', 'menu-cli/1'): 'analog_cli.py', ('powershell', 'oneclick/1'): '_oneclick/launcher.ps1'}
@@ -181,6 +182,9 @@ def verify_bytes(data, sig, trusted=None, min_serial=0, seen=None):
     except (UnicodeDecodeError, ValueError) as e:
         raise ChannelError('signed but not ASCII JSON: %s' % e) from None
     validate(doc)
+    _need(key in PERMANENT_KEYS or not any('permanent' in v['modes'] and v['status'] != 'withdrawn'
+                                           for fw in doc['firmwares'] for v in fw['versions']),
+          'signed by %s, which may not publish a Permanent version' % key)
     _need(dump(doc) == bytes(data), 'signed but not in the canonical form (keys sorted, one-space indent, ASCII)')
     if seen:
         _need(doc['serial'] != seen[0] or hashlib.sha256(bytes(data)).hexdigest() == seen[1],

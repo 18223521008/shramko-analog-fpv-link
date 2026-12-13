@@ -442,6 +442,9 @@ def state_word(st):
         return 'temporary_until_power_off'
     if st.get('disabled'):
         return 'turned_off'
+    b = st.get('build') if isinstance(st.get('build'), dict) else {}
+    if st.get('armed') and b.get('installed') and b.get('current') and b['installed'] != b['current']:
+        return 'firmware_changed'   # tgd skips the start at every power-on after a DJI update: Remove, then Install
     if st.get('armed') and st.get('attempts', 0) >= st.get('attempts_max', 2):
         return 'paused_after_failed_starts'
     if st.get('armed'):
@@ -554,7 +557,7 @@ def _backup(adb, pc_dir, log):
             continue
         sha_g = m.group(1)
         size = int(re.sub(r'\D', '', sh(adb, 'wc -c < %s' % shq(remote)) or '0') or 0)
-        sh(adb, 'cp %s %s' % (shq(remote), shq(gdir + '/' + name)))
+        sh(adb, 'cp %s %s && sync' % (shq(remote), shq(gdir + '/' + name)))
         again = sh(adb, 'sha256sum %s 2>&1' % shq(gdir + '/' + name)).strip()
         if not again.startswith(sha_g):
             raise AnalogMenuError('the copy of %s on the goggles does not match the original; nothing was changed' % name)
@@ -570,6 +573,7 @@ def _backup(adb, pc_dir, log):
     local_tmp = Path(tempfile.mkdtemp()) / 'manifest.json'
     local_tmp.write_text(text, encoding='utf-8')
     adb.push(str(local_tmp), gdir + '/manifest.json')
+    sh(adb, 'sync')
     _say(log, 'Backup written to %s (%d trigger file(s), %d absent)' % (pc, len(entries), len(absent)))
     return manifest
 
@@ -783,6 +787,8 @@ def _uninstall(adb, log):
     problems = []
     if sh(adb, '[ -e %s ] && echo THERE' % shq(VENDOR_ROOT + '/current')).strip() == 'THERE':
         problems.append('/vendor/tinkerglass is still there')
+    if sh(adb, '[ -e %s ] && echo THERE' % shq(TG_MARKS[0])).strip() == 'THERE':    # an older tgd's start script
+        problems.append('%s is still there' % TG_MARKS[0])
     if src is not None:
         for root in (DATA_ROOT, LEGACY_DATA_ROOT):
             if sh(adb, '[ -e %s ] && echo THERE' % shq(root)).strip() == 'THERE':

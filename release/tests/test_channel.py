@@ -18,6 +18,7 @@ sys.path.insert(0, str(CH))
 import sign_channel  # noqa: E402
 
 cl = sign_channel.cl     # the very module the signer uses (it loads channel_lib by path)
+MAIN_KEYS = set(cl.PERMANENT_KEYS)     # as shipped, before any test patches it
 
 
 def make_zip(members):
@@ -40,6 +41,26 @@ def key(monkeypatch):
     pub = k.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw).hex()
     monkeypatch.setattr(cl, 'TRUSTED', {'test-key': pub})
     return k
+
+
+@pytest.fixture(autouse=True)
+def test_key_may_publish_permanent(monkeypatch):
+    monkeypatch.setattr(cl, 'PERMANENT_KEYS', {'test-key'})
+
+
+def test_permanent_needs_the_main_key(key, monkeypatch):
+    monkeypatch.setattr(cl, 'PERMANENT_KEYS', {'mainpc-2026-12'})
+    body = cl.dump(base_doc())
+    with pytest.raises(cl.ChannelError, match='may not publish a Permanent'):
+        cl.verify_bytes(body, key.sign(cl.DOMAIN + body))
+    d = base_doc()
+    v16(d)['status'] = 'withdrawn'          # only Temporary left: another trusted key may sign it
+    body = cl.dump(d)
+    cl.verify_bytes(body, key.sign(cl.DOMAIN + body))
+
+
+def test_main_key_is_trusted():
+    assert MAIN_KEYS == {'mainpc-2026-12'} and MAIN_KEYS <= set(cl.TRUSTED)
 
 
 def test_source_is_valid():

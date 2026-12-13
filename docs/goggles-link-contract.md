@@ -31,6 +31,16 @@ skips pre-releases, and every analog release so far is one.
   | `laptop-2026-12` | `a4e84f41879d8f2e76a616d1dd4efe615136be3a72c770658a84e0ff20b05400` |
 
   Another set of keys means a new `contract` number.
+- A channel that offers a version with `permanent` in `modes` (not withdrawn) is accepted only when `mainpc-2026-12`
+  signed it. The laptop key can publish Temporary versions and withdrawals only.
+- Where the keys are: each one is a 32-byte seed in a file outside git, on the maintainer's main PC (`mainpc`) and
+  laptop (`laptop`), with a copy in the maintainer's offline secrets archive. No CI, server or other person holds one.
+- A leaked key is revoked by a new `contract` number with a new key set, shipped in a Shramko Goggles Link release.
+  The program keeps its highest serial per contract, so a serial the leaked key pushed up does not block the new
+  contract. Until users update:
+  - the laptop key cannot publish a Permanent version;
+  - every signature can be checked against the public `channel` branch history, where a channel that was never
+    pushed there stands out.
 - Order in the program: size cap (256 KiB), then the signature over the fetched bytes, then ASCII JSON parsing, then
   the rules below. Nothing from an unverified file is used, logged as fact or shown.
 - `serial` only grows.
@@ -118,11 +128,16 @@ any version that is not withdrawn has at least one recommended version.
 
 ```text
 python -X utf8 analog_cli.py <verb> --json [--accept-risk] --adb <the program's adb> [--ggl-setup <installer>]
+  [--expect-device <adb serial>] [--expect-incremental <ro.build.version.incremental>] [--label <run label>]
 ```
 
+- `--expect-device` and `--expect-incremental`: the program passes the serial and firmware build it showed the user.
+  The CLI refuses with `wrong_device` before any change when the one adb device is another one.
+- `--label`: 1 to 40 of `A-Z a-z 0-9 . _ -`. It goes into `label` in the result and into the run folder's name.
+
 - Python 3.9 or newer, standard library only. Run it by full path with `-X utf8 -I`.
-- A program without its own Python runs `analog_menu.ps1 <verb> -Json [-AcceptRisk] [-GogglesLinkSetup <exe>]` in the
-  same folder. It downloads a pinned adb and Python embed (SHA-256 in `tools.json`) once and calls the same CLI.
+- A program without its own Python runs `analog_menu.ps1 <verb> -Json [-AcceptRisk] [-GogglesLinkSetup <exe>]
+  [-ExpectDevice <serial>] [-ExpectIncremental <build>] [-Label <label>]` in the same folder. It downloads a pinned adb and Python embed (SHA-256 in `tools.json`) once and calls the same CLI.
 - Verbs:
   - `status`: read-only.
   - `try`: Temporary, until power-off.
@@ -137,14 +152,27 @@ python -X utf8 analog_cli.py <verb> --json [--accept-risk] --adb <the program's 
   - its own `SHA256SUMS.txt` and the pinned tinkerglass bundle;
   - the lock `%TMP%\shramko-analog-goggles.lock`;
   - that DJI Assistant 2 is not running;
-  - that exactly one adb device is connected, and that it is a Goggles 3;
+  - that exactly one adb device is connected, that it is a Goggles 3, and that it is the expected one;
   - service mode: only when adb sees nothing, through a Shramko Goggles Link installer 1.6.6 to 1.7.0 checked by
     SHA-256.
 - Output: log lines on stderr. The last stdout line is one JSON object:
-  `{"contract", "protocol", "version", "verb", "ok", "code", "text", "state", "run_dir", "result", "tinkerglass_usb"}`.
-  - `code`: `done`, `failed`, `needs_risk`, `refused`, `busy`, `tampered`, `needs_service_mode` or `not_goggles3`.
+  `{"contract", "protocol", "version", "verb", "ok", "code", "text", "state", "run_dir", "result", "tinkerglass_usb",
+  "stock_now", "needs_power_cycle", "firmware", "pinned_bundle", "label"}`.
+  - `code`: `done`, `failed`, `needs_risk`, `refused`, `busy`, `tampered`, `needs_service_mode`, `not_goggles3` or
+    `wrong_device`.
   - `state`: `not_installed`, `temporary_until_power_off`, `on_at_power_on`, `installed_not_at_power_on`,
-    `turned_off`, `paused_after_failed_starts` or `leftovers`.
+    `turned_off`, `paused_after_failed_starts`, `firmware_changed` or `leftovers`.
+    - `firmware_changed`: DJI firmware was updated after the install. tinkerglass then skips its start at every
+      power-on, and `boot-on` does not help. The program offers `remove`, then `install`.
+  - After every verb that reached the goggles, the CLI reads their state again (read-only):
+    - `stock_now`: true when nothing of ours runs or is left right now, and the USB is DJI's.
+    - `needs_power_cycle`: true when the goggles will settle to another state at the next power-on. Examples: a
+      Temporary that still runs, a removed version still in memory, or a USB mode that changes at power-on. The
+      program then asks the pilot to switch the goggles off and on.
+    - `tinkerglass_usb.now` comes from the goggles' `sys.usb.config`.
+  - `firmware`: the goggles' `ro.build.version.incremental`, for example `38460`.
+  - `pinned_bundle`: the tinkerglass version this package installs (`0.3.0-dev-f5042f0`).
+  - `null` in these fields means the CLI stopped before it could read them.
   - Exit codes: 0 done, 1 failed, 2 needs_risk, 3 refused, 64 usage.
 - Each run leaves `result.json` and its log in `run_dir`.
 
