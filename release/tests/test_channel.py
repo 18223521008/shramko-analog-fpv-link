@@ -154,6 +154,7 @@ def v16(doc):
     (lambda d: d.update(type='other'), 'type'),
     (lambda d: d.update(serial=0), 'serial'),
     (lambda d: d.update(serial=True), 'serial'),
+    (lambda d: d.update(serial=10 ** 10), 'serial'),
 ])
 def test_rules(change, match):
     d = copy.deepcopy(base_doc())

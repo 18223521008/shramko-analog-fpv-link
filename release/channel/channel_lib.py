@@ -33,6 +33,7 @@ ENTRIES = {('python', 'menu-cli/1'): 'analog_cli.py', ('powershell', 'oneclick/1
 FIRMWARES = {'01.00.1400': '32055', '01.00.1600': '38460'}     # ro.build.version.incremental of each
 MAX_FILE = 256 * 1024
 TOP_KEYS = {'type', 'contract', 'serial', 'published', 'firmwares'}
+MAX_SERIAL = 9999999999        # at most 10 digits: Shramko Goggles Link reads no longer serial
 FW_KEYS = {'name', 'incremental', 'versions'}
 VERSION_KEYS = {'version', 'status', 'modes', 'colour', 'zip_url', 'zip_size', 'zip_sha256', 'entry',
                 'min_ggl_version', 'headline', 'status_text', 'limits', 'notes_url'}
@@ -84,7 +85,8 @@ def validate(doc):
     _need(set(doc) == TOP_KEYS, 'top-level keys must be exactly %s' % sorted(TOP_KEYS))
     _need(doc['type'] == TYPE, 'type must be %s' % TYPE)
     _need(doc['contract'] == CONTRACT and type(doc['contract']) is int, 'contract must be %d' % CONTRACT)
-    _need(type(doc['serial']) is int and 1 <= doc['serial'] < 2 ** 53, 'serial must be a whole number from 1')
+    _need(type(doc['serial']) is int and 1 <= doc['serial'] <= MAX_SERIAL,
+          'serial must be a whole number from 1 to %d' % MAX_SERIAL)
     _need(isinstance(doc['published'], str) and re.fullmatch(r'\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ', doc['published'])
           and _date_ok(doc['published']), 'published must be UTC like 2026-12-13T15:00:00Z')
     fws = doc['firmwares']

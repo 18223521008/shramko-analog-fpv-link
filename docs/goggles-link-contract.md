@@ -62,7 +62,7 @@ other form. A program may skip that check: it trusts the signature. Top level ha
 |---|---|
 | `type` | `"shramko-analog-channel"` |
 | `contract` | `1` |
-| `serial` | whole number from 1, grows with every publication |
+| `serial` | whole number from 1 to 9999999999 (at most 10 digits), grows with every publication |
 | `published` | UTC, `2026-12-13T15:00:00Z` |
 | `firmwares` | list, one entry per goggles firmware |
 
