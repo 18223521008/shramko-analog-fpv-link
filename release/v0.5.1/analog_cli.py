@@ -15,7 +15,8 @@ It is also the entry that Shramko Goggles Link runs (docs/goggles-link-contract.
 Options: --adb PATH (default: adb on PATH), --ggl-setup PATH (a Shramko Goggles Link installer, run only when its
 SHA-256 is one listed below, to turn on service mode), --out DIR (run folder), --lock DIR, --serial SERIAL,
 --expect-device SERIAL and --expect-incremental N (refuse before any change when the one adb device is another one),
---label TEXT (a run label echoed in the result and the run folder's name).
+--label TEXT (a run label echoed in the result and the run folder's name), --no-service-mode (when adb sees no
+device, stop with needs_service_mode and start nothing: for a program that turns service mode on itself).
 With --json the last line of standard output is one JSON object (contract menu-cli/1); the log goes to standard error.
 Exit codes: 0 done, 1 failed, 2 the risk was not accepted, 3 refused (nothing was changed), 64 wrong arguments.
 """
@@ -157,12 +158,15 @@ def pick_ggl_setup(explicit):
     return None
 
 
-def bring_up_adb(run, adb, ggl_setup):
+def bring_up_adb(run, adb, ggl_setup, service_mode=True):
     devs = adb_devices(adb)
     if devs is None:
         raise Refused('adb does not run (%s): install Android platform-tools or pass --adb' % adb)
     if devs:
         return devs
+    if not service_mode:
+        raise Refused('adb does not see the goggles: turn on service mode first; nothing was started',
+                      code='needs_service_mode')
     if assistant_open():
         raise Refused('DJI Assistant 2 or its DJIService is running: close DJI Assistant 2 first; never start this '
                       'during a firmware update')
@@ -268,6 +272,7 @@ def main(argv=None):
     ap.add_argument('--expect-device')
     ap.add_argument('--expect-incremental')
     ap.add_argument('--label', default='')
+    ap.add_argument('--no-service-mode', action='store_true')
     try:
         a = ap.parse_args(argv)
     except SystemExit as e:
@@ -316,7 +321,7 @@ def main(argv=None):
         take_lock(lock, verb)
         have_lock = True
         run.say('Shramko Analog FPV Link %s: %s (run folder %s)' % (VERSION, verb, out_dir))
-        devs = bring_up_adb(run, a.adb, a.ggl_setup)
+        devs = bring_up_adb(run, a.adb, a.ggl_setup, service_mode=not a.no_service_mode)
         if len(devs) != 1:
             raise Refused('more than one adb device: leave only the DJI Goggles 3 connected')
         if a.serial and devs[0] != a.serial:

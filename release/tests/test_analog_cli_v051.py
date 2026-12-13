@@ -91,11 +91,12 @@ def test_usb_summary():
 
 
 FAKE_ADB = r'''
-import sys
+import os, sys
 a = sys.argv[1:]
 if a[:1] == ['devices']:
     print('List of devices attached')
-    print('FAKE123\tdevice')
+    if not os.environ.get('FAKE_ADB_EMPTY'):
+        print('FAKE123\tdevice')
     sys.exit(0)
 cmd = a[-1]
 if 'ro.product.device' in cmd:
@@ -208,3 +209,18 @@ def test_firmware_changed_state():
     assert analog_menu.state_word(dict(base, build={'current': 'B1', 'installed': None})) == 'on_at_power_on'
     assert analog_menu.state_word(dict(base, armed=False, build={'current': 'B2', 'installed': 'B1'})) == \
         'installed_not_at_power_on'
+
+
+@pytest.mark.skipif(sys.platform != 'win32', reason='the fake adb is a .cmd')
+def test_no_service_mode_starts_nothing(pkg, tmp_path, fake_adb):
+    import os
+    cmd, py = fake_adb
+    home = tmp_path / 'home'
+    (home / 'Downloads').mkdir(parents=True)
+    setup = home / 'Downloads' / 'ShramkoGogglesLink-Setup-1.7.0.exe'
+    setup.write_bytes(b'not an installer')
+    env = dict(os.environ, FAKE_ADB_EMPTY='1', USERPROFILE=str(home))
+    rc, o = run(pkg, 'try', '--accept-risk', '--no-service-mode', '--adb', str(cmd), '--lock', str(tmp_path / 'lock'),
+                '--out', str(tmp_path / 'run'), env=env)
+    assert rc == 3 and o['code'] == 'needs_service_mode' and 'nothing was started' in o['text'], o
+    assert not Path(str(py) + '.unexpected').exists() and not (tmp_path / 'lock').exists()

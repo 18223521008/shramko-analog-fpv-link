@@ -10,7 +10,8 @@
 # with the same command. It never closes DJI Assistant 2: close it yourself first. Read README.md first.
 # Switches: -AcceptRisk, -Json, -ToolsDir <folder> (default %LOCALAPPDATA%\ShramkoAnalogFPVLink\tools),
 # -GogglesLinkSetup <installer>, -Offline (use only tools already there), -ExpectDevice <adb serial>,
-# -ExpectIncremental <firmware build>, -Label <run label> (passed to analog_cli.py as --expect-device and so on).
+# -ExpectIncremental <firmware build>, -Label <run label>, -NoServiceMode (passed to analog_cli.py as
+# --expect-device and so on).
 [CmdletBinding()]
 param(
   [Parameter(Position = 0)][string]$Verb = '',
@@ -21,6 +22,7 @@ param(
   [string]$ExpectDevice = '',
   [string]$ExpectIncremental = '',
   [string]$Label = '',
+  [switch]$NoServiceMode,
   [switch]$Offline
 )
 $ErrorActionPreference = 'Stop'
@@ -96,5 +98,6 @@ if ($GogglesLinkSetup) { $cliArgs += @('--ggl-setup', $GogglesLinkSetup) }
 if ($ExpectDevice) { $cliArgs += @('--expect-device', $ExpectDevice) }
 if ($ExpectIncremental) { $cliArgs += @('--expect-incremental', $ExpectIncremental) }
 if ($Label) { $cliArgs += @('--label', $Label) }
+if ($NoServiceMode) { $cliArgs += '--no-service-mode' }
 & $pyExe @cliArgs
 exit $LASTEXITCODE

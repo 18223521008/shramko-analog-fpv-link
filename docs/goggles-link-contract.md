@@ -129,7 +129,12 @@ any version that is not withdrawn has at least one recommended version.
 ```text
 python -X utf8 analog_cli.py <verb> --json [--accept-risk] --adb <the program's adb> [--ggl-setup <installer>]
   [--expect-device <adb serial>] [--expect-incremental <ro.build.version.incremental>] [--label <run label>]
+  [--no-service-mode]
 ```
+
+- `--no-service-mode`: the program turns service mode on itself before it calls the CLI, and always passes this. When
+  adb sees no device, the CLI then answers `needs_service_mode` (exit 3) at once. It starts no installer and does not
+  look in Downloads. Without it, a run by hand keeps the fallback described below.
 
 - `--expect-device` and `--expect-incremental`: the program passes the serial and firmware build it showed the user.
   The CLI refuses with `wrong_device` before any change when the one adb device is another one.
@@ -137,7 +142,7 @@ python -X utf8 analog_cli.py <verb> --json [--accept-risk] --adb <the program's 
 
 - Python 3.9 or newer, standard library only. Run it by full path with `-X utf8 -I`.
 - A program without its own Python runs `analog_menu.ps1 <verb> -Json [-AcceptRisk] [-GogglesLinkSetup <exe>]
-  [-ExpectDevice <serial>] [-ExpectIncremental <build>] [-Label <label>]` in the same folder. It downloads a pinned adb and Python embed (SHA-256 in `tools.json`) once and calls the same CLI.
+  [-ExpectDevice <serial>] [-ExpectIncremental <build>] [-Label <label>] [-NoServiceMode]` in the same folder. It downloads a pinned adb and Python embed (SHA-256 in `tools.json`) once and calls the same CLI.
 - Verbs:
   - `status`: read-only.
   - `try`: Temporary, until power-off.
@@ -153,8 +158,8 @@ python -X utf8 analog_cli.py <verb> --json [--accept-risk] --adb <the program's 
   - the lock `%TMP%\shramko-analog-goggles.lock`;
   - that DJI Assistant 2 is not running;
   - that exactly one adb device is connected, that it is a Goggles 3, and that it is the expected one;
-  - service mode: only when adb sees nothing, through a Shramko Goggles Link installer 1.6.6 to 1.7.0 checked by
-    SHA-256.
+  - service mode: only when adb sees nothing and `--no-service-mode` is not given, through a Shramko Goggles Link
+    installer 1.6.6 to 1.7.0 checked by SHA-256.
 - Output: log lines on stderr. The last stdout line is one JSON object:
   `{"contract", "protocol", "version", "verb", "ok", "code", "text", "state", "run_dir", "result", "tinkerglass_usb",
   "stock_now", "needs_power_cycle", "firmware", "pinned_bundle", "label"}`.
