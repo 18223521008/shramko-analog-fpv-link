@@ -27,6 +27,14 @@ Every change is behind `#ifdef SHRAMKO_STANDALONE`; without that define the file
 Not changed: the radio hook, its sentinel check (it refuses unless the radio's start slot and band table hold the
 stock words), the image loader, the decoder, the scan, the writer.
 
+## GUI hide (`gui_hide/shramko_gui.c`, a separate library, not in the patch)
+
+DJI's home screen is opaque and covers the video plane, and only the process that owns a display plane may change its
+blending. `libshramko_gui.so` is adapted from tinkerglass `device/core/display/display.c` at the same commit
+(AGPL-3.0-or-later, Copyright (c) 2026 Zuim): the entry detour of `duss_hal_display_push_frame`, the GUI plane
+capture and global alpha 0. `analog_v04.sh` preloads it into a `dji_glasses` that it starts for the session; the stop
+path starts the stock service again. It writes only under `/data/local/tmp/shramko-v04/run`.
+
 ## Build (`build_v04.sh`)
 
 - Android NDK r27d (`Pkg.Revision 27.3.13750724`), Windows host. Zip SHA-256
@@ -37,6 +45,8 @@ stock words), the image loader, the decoder, the scan, the writer.
   refuses a result with a dependency other than libc/libdl/libm, with text relocations, or with a build path inside.
 - `radio_hook.bin`: clang `--target=armv7em-none-eabi -mcpu=cortex-m7 -mthumb`, `-Werror`, `ld.lld -T hook.ld`,
   `llvm-objcopy -O binary`; must be at most 24576 bytes (the hook slot); it is 24160.
+- `libshramko_gui.so`: the same clang and target, shared library, stripped; the script refuses it without the
+  `duss_hal_display_push_frame` export.
 - Two builds in a row give the same bytes. SHA-256 in `../SHA256SUMS.txt` and pinned in `../analog_v04.sh`.
 
 ## PC check (`replay/replay_ph.c`)

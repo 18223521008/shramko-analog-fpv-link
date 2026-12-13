@@ -8,9 +8,11 @@
 #   bash analog_v04.sh start --accept-risk --freq 5658       radio hook + live picture for --seconds (default 60)
 #   bash analog_v04.sh start --accept-risk --freq 5658 --seconds 600
 #   bash analog_v04.sh stop                                  stop + restore (also after a closed window)
-# Everything it changes is volatile: programs in /data/local/tmp/shramko-v04 (removed by stop), the radio's RAM (DJI's
-# firmware is loaded back by `analog_view stock`), the panel timing (put back by analog_view itself and checked by
-# `analog_view panel`). Nothing under /vendor, /system or the radio's boot loader is written.
+# Nothing it changes survives a power-off: programs in /data/local/tmp/shramko-v04 (removed by stop), the radio's RAM
+# (DJI's firmware is loaded back by `analog_view stock`), the panel timing (put back by analog_view and checked by
+# `analog_view panel`), and DJI's UI: for the session dji_glasses is stopped and started again with libshramko_gui.so
+# preloaded, which hides DJI's screen over the picture; the stop path starts the stock service again.
+# Nothing under /vendor, /system or the radio's boot loader is written.
 # Env: as v0.3.1 (ANALOG_ADB, ANALOG_GGL_SETUP, ANALOG_OUT, ANALOG_LOCK, ANALOG_ACCEPT_RISK=1); ANALOG_PLANE_WAIT_S (180).
 # DJI's live view and its camera view (Real View, a double tap) feed the video plane: after the hook load start waits for
 # it (live view lets go when its link is gone; the camera view needs the double tap).
@@ -25,13 +27,13 @@ while [ $# -gt 0 ]; do
     *) echo "unknown argument $1 (see the head of this file)"; exit 64;;
   esac; shift
 done
-case "$VERB" in check|start|stop) ;; *) sed -n 2,15p "$0"; exit 64;; esac
+case "$VERB" in check|start|stop) ;; *) sed -n 2,16p "$0"; exit 64;; esac
 case "$SECS" in ''|*[!0-9]*) echo "--seconds needs a whole number"; exit 64;; esac
 [ "$SECS" -ge 5 ] && [ "$SECS" -le 3600 ] || { echo "--seconds: 5 to 3600"; exit 64; }
 if [ "$VERB" = start ]; then
   case "$FREQ" in 5[0-9][0-9][0-9]) ;; *) echo "--freq needs a frequency in MHz, 5000-5999"; exit 64;; esac
   if [ "$ACCEPT" != 1 ] && [ "${ANALOG_ACCEPT_RISK:-0}" != 1 ]; then
-    sed -n '/^RISK NOTICE/,/^RISK_NOTICE_END/p' "$(dirname "$0")/../v0.3.1/analog_start.sh" | sed '$d'
+    sed -n '/^RISK NOTICE/,/^RISK_NOTICE_END/p' "$(dirname "$0")/../v0.3.1/analog_start.sh" | sed '/^If you accept this/,$d'
     echo "v0.4 adds: the radio is restarted with tinkerglass's hook (its RAM only) and DJI's firmware afterwards."
     echo "If you accept this:   bash analog_v04.sh start --accept-risk --freq <MHz>"; exit 2
   fi
@@ -47,6 +49,19 @@ HK_SHA=d52d5c1910dbbfdee762645f209389c77e8b5cf911cda16824519173bb3e3445     # bi
 GU_SHA=d39df8efb118d97f8a0a0778d2b466a92688b49c3331f88b2b6cd26bdf05282c     # bin/libshramko_gui.so (source/gui_hide)
 UI_SWAPPED=0; UI_T0=0
 out_dir "-v04-$VERB"
+
+# Shramko Goggles Link turns on service mode. Only an installer with a known SHA-256 is ever run (the list of the
+# one-click package, release/oneclick/src/_oneclick/tools.json: 1.6.6 to 1.7.0); v0.4 was tested with 1.6.6.
+GL_SHAS=" def2c05aae8268c81945357067b5f7dfd152e72080079b6617139e07a189a385 e119ffd98f3e390a42ee9ca41394797732043e6ac9144e1855ece0ce5396c282 e626dfc34b201c2f2a1e6c541932721c6ea1f68e726e9b1f2b7e46d4ea1c7908 628d84fab3d82a7c6810d8bead8bd10c0e16954f705e8230e22a59d52f8dd50b e8395676cd386c727aff69f3b5ea3103268f485db393d58b432500df0dabad2f "
+pick_gl() { local f h d="${USERPROFILE:-$HOME}/Downloads"
+  for f in "${ANALOG_GGL_SETUP:-}" "$d/ShramkoGogglesLink-Setup-1.6.6.exe" "$d"/ShramkoGogglesLink-Setup*.exe; do
+    [ -f "$f" ] || continue
+    h=$(sha256sum < "$f" | cut -d' ' -f1)
+    case "$GL_SHAS" in *" $h "*) SETUP=$f; return 0;; esac
+  done
+  SETUP="(no installer with a known sha256 in $d)"; }
+eval "$(declare -f run_gl | sed '1s/^run_gl /run_gl_v031 /')"
+run_gl() { [ "$GL_DONE" = 1 ] && return 0; pick_gl; run_gl_v031; }
 
 host_gate4() { local a h
   a=$(sha256sum "$V04/bin/analog_view" | cut -d' ' -f1); h=$(sha256sum "$V04/bin/radio_hook.bin" | cut -d' ' -f1)
