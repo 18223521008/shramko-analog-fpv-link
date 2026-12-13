@@ -47,6 +47,7 @@ fi
 [ -x "$ADB" ] || fail "adb was not found after unpacking."
 echo "adb: $("$ADB" version 2> /dev/null | head -1)"
 
+chmod +x "$HERE/shims/"* 2> /dev/null
 export PATH="$HERE/shims:$PATH"          # sha256sum and timeout for macOS
 export ANALOG_ADB="$ADB" ANALOG_PYTHON="$PYBIN"
 
