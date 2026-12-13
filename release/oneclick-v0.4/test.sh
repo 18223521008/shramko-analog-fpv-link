@@ -2,8 +2,9 @@
 # test.sh - tests of analog v0.4 and its one-click package that need NO goggles: every adb call goes to test/stub_adb.sh.
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #   bash release/oneclick-v0.4/test.sh            (Git Bash on Windows; python in PATH; commit first: the zip is HEAD)
-# Env: TEST_PYTHON (python to use).
-# The script tests run release/v0.3.1 and release/v0.4 of the working tree; the package tests run the built zip.
+# Env: TEST_PYTHON (python to use), TEST_SCRIPT_ONLY=1 (only the working-tree script tests, no zip, no launcher).
+# The script tests run release/v0.3.1, release/v0.4 and the supervisor of the working tree; the package tests run the
+# built zip.
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$HERE/../.." && pwd)
@@ -33,7 +34,9 @@ export -f sleep
 # the app as the package lays it out, from the working tree
 APP="$W/tree/_app"; mkdir -p "$APP"
 cp -r "$REPO/release/v0.3.1" "$REPO/release/v0.4" "$APP/"
-find "$APP" -name '*.sh' -exec sed -i 's/\r$//' {} +
+cp -r "$HERE/src/_oneclick" "$W/tree/"
+find "$W/tree" -name '*.sh' -exec sed -i 's/\r$//' {} +
+export ANALOG_PYTHON; ANALOG_PYTHON=$(winp "$(command -v "$PY")")
 export STUB_FW="$APP/v0.3.1/fw/sparrow2_01.00.1400.sha256"
 V="$APP/v0.4/analog_v04.sh"
 
@@ -123,8 +126,23 @@ run stockfail start --accept-risk --seconds 10
 check "failed restore: exit 5" test "$RC" -eq 5
 check "failed restore: NOT FULLY RESTORED" has "NOT FULLY RESTORED" "$O/summary.txt"
 
+echo "== TERM while DJI's UI service is being stopped"
+fresh uistop=slow
+term_during uistop uistop_started start --accept-risk --freq 5658
+check "TERM ui stop: exit 0" test "$RC" -eq 0
+check "TERM ui stop: RESTORED" has "RESTORED:" "$O/summary.txt"
+normal "TERM ui stop"
+
+echo "== the radio does not take the hook: refused, restored, and the plain words blame the radio"
+fresh load=fail
+ANALOG_ONECLICK_CONSENT=yes ANALOG_RUNS="$W/runs0" bash "$W/tree/_oneclick/oneclick_run.sh" start < /dev/null > "$W/loadfail.log" 2>&1; RC=$?
+check "hook refused: exit 3" test "$RC" -eq 3
+check "hook refused: says the radio" has "The radio did not come up in a good state" "$W/loadfail.log"
+check "hook refused: does not blame the firmware version" hasnt "firmware this package does not work with" "$W/loadfail.log"
+normal "hook refused"
+
 echo "== stop after a lost run (our screen still up, DJI's UI service stopped, radio hooked)"
-fresh glasses=stopped ui=ours agent=stopped gpid=12932
+fresh glasses=stopped ui=ours agent=stopped gpid=12932 orphan=1
 mkdir -p "$STUB/t4/run"; : > "$STUB/t4/analog_view"; : > "$STUB/av"
 run stop stop
 check "stop: exit 0" test "$RC" -eq 0
@@ -143,6 +161,9 @@ done
 fresh get_state=unauthorized
 run noassistant start --accept-risk
 check "without Assistant the same start gets as far as looking for the installer" has "REFUSED: Shramko Goggles Link 1.6.6 not found" "$O/summary.txt"
+
+if [ "${TEST_SCRIPT_ONLY:-}" = 1 ]; then
+  echo; echo "passed $PASS, failed $FAIL (script tests only)"; [ "$FAIL" = 0 ] && rm -rf "$W"; [ "$FAIL" = 0 ]; exit; fi
 
 echo "== the built zip (HEAD)"
 "$PY" -X utf8 -I "$(winp "$HERE/build_zip.py")" "$(winp "$W/dist")" > "$W/build.txt" 2>&1; check "zip builds ($(tail -1 "$W/build.txt" | cut -c1-12))" test $? -eq 0
@@ -173,7 +194,6 @@ print(' '.join(badf)); sys.exit(1 if badf else 0)" "$(winp "$P")" > "$W/eol.txt"
 
 echo "== the supervisor from the unzipped package (what Goggles Link's button drives)"
 S="$P/_oneclick/oneclick_run.sh"
-export ANALOG_PYTHON; ANALOG_PYTHON=$(winp "$(command -v "$PY")")
 fresh
 ANALOG_ONECLICK_CONSENT=yes ANALOG_RUNS="$W/runs" bash "$S" start < /dev/null > "$W/sup.log" 2>&1; RC=$?
 D=$(sed -n 's/^finished 0 //p' "$W/runs/last_run.state" 2> /dev/null)

@@ -41,7 +41,7 @@ explain() { # $1 summary file -> plain words about the end of the run (the first
   if grep -aq 'REFUSED: Close DJI Assistant 2' "$s"; then
     say "Close DJI Assistant 2 first. If it is updating your goggles, let the update finish; do not start this during a firmware update."
     restore_tail "$s"
-  elif grep -aq 'REFUSED: .*firmware' "$s"; then
+  elif grep -aq 'REFUSED: .*01\.00\.1400' "$s"; then   # only the two firmware refusals name the version
     say "The goggles have a firmware this package does not work with. Only DJI Goggles 3 with firmware 01.00.1400 is supported."
     say "Please do not update the goggles to try this."
     restore_tail "$s"

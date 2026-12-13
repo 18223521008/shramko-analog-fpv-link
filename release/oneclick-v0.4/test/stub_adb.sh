@@ -3,8 +3,8 @@
 # It answers analog_v04.sh's commands the way the goggles' run logs of 13.12.2026 look, and keeps the fake goggles'
 # state as small files in $STUB: get_state, glasses (init's state), gpid, ui (stock|ours), agent, av (our program
 # runs), t4/ (our folder on the goggles), killed (pkill arrived).
-# Behaviour switches, one file each in $STUB: scan = hit|nohit|deaf|hang, load = ok|hang, live = short|long,
-# stockfail (analog_view stock keeps failing).
+# Behaviour switches, one file each in $STUB: scan = hit|nohit|deaf|hang, load = ok|fail|hang, live = short|long,
+# stockfail (analog_view stock keeps failing), uistop = slow, orphan (a program left by a lost run).
 S=${STUB:?STUB is not set}
 if [ "${1:-}" = --argfile ]; then mapfile -d '' -t ARGS < "$2"; set -- "${ARGS[@]}"; fi
 [ "${1:-}" = stub-id ] && { echo stub; exit 0; }
@@ -39,7 +39,9 @@ case "$*" in
   'shell chmod '*) ;;
   *'sha256sum analog_view radio_hook.bin libshramko_gui.so') (cd "$S/t4" && sha256sum analog_view radio_hook.bin libshramko_gui.so);;
   *'./analog_view version') echo "analog_view: stub of tinkerglass f5042f0 + Shramko patches";;
-  *'setprop ctl.stop dji_glasses'*) set_ glasses stopped; rm -f "$S/gpid"; : > "$S/gpid"; echo "svc=stopped left=";;
+  *'setprop ctl.stop dji_glasses'*) set_ glasses stopped; : > "$S/gpid"
+    [ "$(get uistop fast)" = slow ] && { : > "$S/uistop_started"; nap 4; }
+    echo "svc=stopped left=";;
   *'LD_PRELOAD='*) set_ ui ours; set_ gpid 12932;;
   'shell pidof dji_glasses') get gpid 11654;;
   *'run/gui_state') echo "pid 12932 | push_frame detoured | gui planes 5 | stock";;
@@ -47,6 +49,7 @@ case "$*" in
     program load; set_ agent stopped
     if [ "$(get load ok)" = hang ] && run_until_killed 60; then
       nap 0.3; set_ agent running; over; echo "rc=1"    # a stopped load puts DJI's firmware back itself
+    elif [ "$(get load ok)" = fail ]; then over; echo "the hook does not answer"; echo "rc=1"
     else over; echo "rc=0"; fi;;
   *'./analog_view scan '*)
     program scan
@@ -69,7 +72,9 @@ case "$*" in
     echo "screen: DJI GUI hide requested"
     [ "$(get live short)" = long ] && run_until_killed 40
     over; echo "rc=0";;
-  'shell pkill -TERM analog_view'|'shell pkill -KILL analog_view') [ -f "$S/av" ] && : > "$S/killed";;
+  'shell pkill -TERM analog_view'|'shell pkill -KILL analog_view')
+    if [ -f "$S/orphan" ]; then rm -f "$S/av" "$S/orphan"   # left by a lost run: no stub call holds it, so it ends here
+    elif [ -f "$S/av" ]; then : > "$S/killed"; fi;;
   'shell pidof analog_view') [ -f "$S/av" ] && echo 14000;;
   *'grep -l shramko /proc/'*) [ "$(get ui stock)" = ours ] && echo /proc/12932/maps;;
   *'&& echo yes || echo no') [ -f "$S/t4/analog_view" ] && echo yes || echo no;;
