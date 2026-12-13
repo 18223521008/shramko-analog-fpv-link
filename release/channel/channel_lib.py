@@ -37,6 +37,8 @@ MAX_SERIAL = 9999999999        # at most 10 digits: Shramko Goggles Link reads n
 FW_KEYS = {'name', 'incremental', 'versions'}
 VERSION_KEYS = {'version', 'status', 'modes', 'colour', 'zip_url', 'zip_size', 'zip_sha256', 'entry',
                 'min_ggl_version', 'headline', 'status_text', 'limits', 'notes_url', 'adb_version', 'writes'}
+VERSION_OPTIONAL = {'features'}     # since v0.5.2: what its CLI offers beyond contract 1 (a program may ignore it)
+FEATURE_RE = r'[a-z][a-z0-9_]{0,31}'
 ENTRY_KEYS = {'kind', 'path', 'protocol'}
 
 
@@ -127,8 +129,9 @@ def _validate(doc):
         seen_v = set()
         for v in vs:
             where = '%s %s' % (name, v.get('version') if isinstance(v, dict) else '?')
-            _need(isinstance(v, dict) and set(v) == VERSION_KEYS, '%s: each version has exactly %s'
-                  % (where, sorted(VERSION_KEYS)))
+            _need(isinstance(v, dict) and VERSION_KEYS <= set(v) <= VERSION_KEYS | VERSION_OPTIONAL,
+                  '%s: each version has exactly %s, and may have %s' % (where, sorted(VERSION_KEYS),
+                                                                       sorted(VERSION_OPTIONAL)))
             _need(isinstance(v['version'], str) and re.fullmatch(r'v\d+\.\d+\.\d+(-[a-z0-9.]+)?', v['version']),
                   '%s: version like v0.5.1-alpha' % where)
             _need(v['version'] not in seen_v, '%s: listed twice' % where)
@@ -162,6 +165,11 @@ def _validate(doc):
                   '%s: notes_url must be a plain path under %s' % (where, NOTES_PREFIX))
             _need(isinstance(v['adb_version'], str) and re.fullmatch(r'\d{1,3}\.\d{1,3}\.\d{1,3}-\d{1,12}', v['adb_version']),
                   '%s: adb_version is what `adb version` printed, like 37.0.3-16887417' % where)
+            if 'features' in v:
+                f = v['features']
+                _need(isinstance(f, list) and 1 <= len(f) <= 16 and len(set(f)) == len(f)
+                      and all(isinstance(x, str) and re.fullmatch(FEATURE_RE, x) for x in f),
+                      '%s: features is a list of 1 to 16 different words (a-z 0-9 _)' % where)
             w = v['writes']
             _need(isinstance(w, list) and 1 <= len(w) <= 32 and all(_goggles_path_ok(x) for x in w)
                   and w == sorted(set(w)),

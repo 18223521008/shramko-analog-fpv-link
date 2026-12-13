@@ -54,7 +54,8 @@ def test_permanent_needs_the_main_key(key, monkeypatch):
     with pytest.raises(cl.ChannelError, match='may not publish a Permanent'):
         cl.verify_bytes(body, key.sign(cl.DOMAIN + body))
     d = base_doc()
-    v16(d)['status'] = 'withdrawn'          # only Temporary left: another trusted key may sign it
+    for v in d['firmwares'][0]['versions']:     # only Temporary left: another trusted key may sign it
+        v['status'] = 'withdrawn'
     body = cl.dump(d)
     cl.verify_bytes(body, key.sign(cl.DOMAIN + body))
 
@@ -115,7 +116,8 @@ def test_same_serial_other_bytes_refused(key):
 
 def test_all_withdrawn_firmware_allowed():
     d = base_doc()
-    v16(d)['status'] = 'withdrawn'
+    for v in d['firmwares'][0]['versions']:
+        v['status'] = 'withdrawn'
     cl.validate(d)
 
 
@@ -153,6 +155,12 @@ def v16(doc):
     (lambda d: d['firmwares'][1]['versions'][1].update(status='great'), 'status must be'),
     (lambda d: v16(d).update(modes=['permanent', 'permanent']), 'modes'),
     (lambda d: v16(d).update(extra=1), 'exactly'),
+    (lambda d: v16(d).update(features=[]), 'features'),
+    (lambda d: v16(d).update(features=['pause', 'pause']), 'features'),
+    (lambda d: v16(d).update(features=['Pause']), 'features'),
+    (lambda d: v16(d).update(features='pause'), 'features'),
+    (lambda d: v16(d).update(features=['x'] * 17), 'features'),
+    (lambda d: v16(d).update(features=[1]), 'features'),
     (lambda d: v16(d)['entry'].update(path='../x.py'), 'entry'),
     (lambda d: v16(d)['entry'].update(kind='exe'), 'entry'),
     (lambda d: v16(d).update(zip_sha256='A' * 64), 'zip_sha256'),
@@ -322,3 +330,12 @@ def test_signer_refuses_untrusted_key(tmp_path, monkeypatch):
     rc = sign_channel.main([str(CH / 'channel-source.json'), '--out', str(tmp_path / 'o'), '--key',
                             str(tmp_path / 'seed'), '--serial', '1', '--offline'])
     assert rc == 1 and not (tmp_path / 'o').exists()
+
+
+def test_features_are_optional():
+    """v0.5.2 names what its CLI offers beyond contract 1; a version without the key stays valid (older ones)."""
+    doc = base_doc()
+    with_f = [v for fw in doc['firmwares'] for v in fw['versions'] if 'features' in v]
+    assert with_f and all(v['features'] == ['ours', 'session', 'pause', 'resume'] for v in with_f)
+    assert any('features' not in v for fw in doc['firmwares'] for v in fw['versions'])
+    cl.validate(doc)

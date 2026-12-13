@@ -74,7 +74,7 @@ A version has exactly these keys:
 
 | key | value |
 |---|---|
-| `version` | `v0.5.1-alpha` |
+| `version` | `v0.5.2-alpha` |
 | `status` | `recommended`, `test`, `old` or `withdrawn` |
 | `modes` | list of `temporary`, `permanent` |
 | `colour` | true or false |
@@ -88,6 +88,12 @@ A version has exactly these keys:
 | `notes_url` | starts with `https://github.com/AndriiShramko/shramko-analog-fpv-link/`, then a plain path (letters, digits, `._-/`, no `.` or `..` parts) and an optional `#anchor` |
 | `adb_version` | what `adb version` printed for the adb the version was tested with, e.g. `37.0.3-16887417`. The program shows Start only when its own adb prints the same |
 | `writes` | sorted list of 1 to 32 absolute paths on the goggles that the version writes, creates, renames, mounts over or deletes, across all its verbs (also `remove` and `tgd uninstall --purge`). A path ending in `/` is a folder and all under it; any other path is one file. The program runs a version only when every entry is inside its own allowed list. Kernel interfaces the version writes (SELinux mode, USB gadget, properties) are not storage and are named in `limits` and the release notes |
+
+A version may also have:
+
+| key | value |
+|---|---|
+| `features` | v0.5.2 and later: list of 1 to 16 different words (`a-z 0-9 _`) naming what its `menu-cli/1` entry offers beyond what every `menu-cli/1` version does. Known words: `ours`, `session`, `pause`, `resume` (see below). A program uses a verb or field of a feature only when the version lists it; it ignores words it does not know. The result's own `features` says the same |
 
 Statuses:
 - **recommended**: the first one of a firmware is the default, and the big button runs it.
@@ -126,7 +132,7 @@ any version that is not withdrawn has at least one recommended version.
 
 ### `menu-cli/1` (v0.5.1 and later, firmware 01.00.1600)
 
-`{"kind": "python", "path": "analog-v0.5.1-alpha/v0.5.1/analog_cli.py", "protocol": "menu-cli/1"}`
+`{"kind": "python", "path": "analog-v0.5.2-alpha/v0.5.2/analog_cli.py", "protocol": "menu-cli/1"}`
 
 ```text
 python -X utf8 analog_cli.py <verb> --json [--accept-risk] --adb <the program's adb> [--ggl-setup <installer>]
@@ -156,6 +162,7 @@ python -X utf8 analog_cli.py <verb> --json [--accept-risk] --adb <the program's 
   - `remove`: takes Permanent off.
   - `boot-off` and `boot-on`: start at power-on or not.
   - `usb-off` and `usb-on`: see the tinkerglass USB mode section below.
+  - `pause` and `resume` (feature `pause`, `resume`; v0.5.2 and later): see "Pause and resume" below.
 
   Every verb except `status` needs `--accept-risk`. The program passes it only after the user agreed in its window.
 - What the CLI checks before it works:
@@ -171,9 +178,12 @@ python -X utf8 analog_cli.py <verb> --json [--accept-risk] --adb <the program's 
     installer 1.6.6 to 1.7.0 checked by SHA-256.
 - Output: log lines on stderr. The last stdout line is one JSON object:
   `{"contract", "protocol", "version", "verb", "ok", "code", "text", "state", "run_dir", "result", "tinkerglass_usb",
-  "stock_now", "needs_power_cycle", "firmware", "pinned_bundle", "label"}`.
+  "stock_now", "needs_power_cycle", "firmware", "pinned_bundle", "label"}`, and from v0.5.2 also `"ours",
+  "ours_reason", "session", "was_running", "mode_kept", "features"`.
   - `code`: `done`, `failed`, `needs_risk`, `refused`, `busy`, `tampered`, `needs_service_mode`, `not_goggles3` or
-    `wrong_device`.
+    `wrong_device`; from v0.5.2 also `not_ours` and `o4_armed` (refusals, exit 3, nothing was changed) and
+    `needs_power_cycle` (exit 1, `ok` false, field `needs_power_cycle` true: the step was done, but only a power-off
+    and on brings the goggles to a working state).
   - `state`: `not_installed`, `temporary_until_power_off`, `on_at_power_on`, `installed_not_at_power_on`,
     `turned_off`, `paused_after_failed_starts`, `firmware_changed` or `leftovers`.
     - `firmware_changed`: DJI firmware was updated after the install. tinkerglass then skips its start at every
@@ -187,8 +197,46 @@ python -X utf8 analog_cli.py <verb> --json [--accept-risk] --adb <the program's 
   - `firmware`: the goggles' `ro.build.version.incremental`, for example `38460`.
   - `pinned_bundle`: the tinkerglass version this package installs (`0.3.0-dev-f5042f0`).
   - `null` in these fields means the CLI stopped before it could read them.
-  - Exit codes: 0 done, 1 failed, 2 needs_risk, 3 refused, 64 usage.
+  - Feature `ours` (v0.5.2): `ours` is true when the installed tinkerglass is the one this package installs (its
+    folder name is the one its pinned bundle makes, and a Permanent one has this package's backup of the start files),
+    false when another one is there, `null` when nothing is installed. `ours_reason` says why it is false:
+    `other_tinkerglass`, `other_mods` (the same tinkerglass with other mods), `older_ours` (an older version of this
+    package installed it; its backup is in `/data/local/tmp/shramko-analog-menu`, counted only as a regular file of
+    root's) or `no_backup`. `install`, `try` and `resume` refuse with `not_ours` when it is false, before any change;
+    `remove` and `pause` work on any of them.
+  - Feature `session` (v0.5.2): `session` is `{"running", "healthy", "mode"}` of tinkerglass' session, `mode` `boot`
+    (started at power-on) or `start` (started from a PC, see below), `null` when none runs. In `status` too.
+  - `features`: the words of this version, as in its channel entry.
+  - Exit codes: 0 done, 1 failed (also `needs_power_cycle`), 2 needs_risk, 3 refused, 64 usage.
 - Each run leaves `result.json` and its log in `run_dir`.
+
+### Pause and resume (v0.5.2, features `pause` and `resume`)
+
+- `pause`: only for the Permanent mode. With a session running it runs `tgd stop` (never `safe on`) and then checks
+  that init's `dji_glasses` and `dji_sdrs_agent` run again within 15 s. It never sets their properties by hand.
+  - `done`, `was_running` true: DJI's screen and O4 run; the ANALOG choice and the start at power-on stay.
+  - `done`, `was_running` false: nothing ran, nothing was changed.
+  - `needs_power_cycle`: the session stopped, but one of DJI's services did not come back. Ask the pilot to switch the
+    goggles off and on; analog then starts at power-on as before.
+  - `refused`: nothing of ours is installed, or it is the Temporary mode (`end` ends that one).
+- `resume`: only for the Permanent mode. It runs `runcon u:r:dji_services:s0 tgd start --detach` and waits up to 75 s
+  for the health check, then answers with `state` and `session`.
+  - `done`, `was_running` false: it runs again; `mode_kept` says whether the ANALOG choice is as before.
+  - `done`, `was_running` true: it already ran; nothing was started.
+  - `o4_armed` (refused): the analog module last saw an O4 aircraft armed (`/data/tinkerglass/data/analog/flying`).
+    A start then makes tinkerglass give ANALOG up for O4. Ask the pilot to disarm and switch the goggles off and on.
+  - `refused`: not installed, the Temporary mode, `turned_off` (`boot-on` first) or `firmware_changed`.
+  - `not_ours` (refused): the installed tinkerglass is not this package's (`ours` false); `resume` never starts it.
+  - `failed`: it did not become healthy in time, and `resume` stopped it again, so DJI's screen and O4 run
+    (`needs_power_cycle` instead when one of DJI's services did not come back). `mode_kept` false means tinkerglass
+    gave ANALOG up: the pilot picks
+    it again in Select Aircraft after the next power-on. A state `paused_after_failed_starts` is resumed only by an
+    explicit `resume`, never on its own.
+- **A session started by `resume` lives in adbd's process group on the goggles. It ends when adbd restarts or
+  `sys.usb.config` changes** (a USB layout switch, service mode turned on again, a program that restarts adb on the
+  goggles). The next power-on starts tinkerglass again as init's own. A program that needs adb or the USB layout
+  after a `resume` should expect the session to end with it.
+- Neither verb needs the PC's goggles lock to be held between them: each takes it for its own run.
 
 ### `oneclick/1` (v0.3.1 and v0.4.2, firmware 01.00.1400)
 
