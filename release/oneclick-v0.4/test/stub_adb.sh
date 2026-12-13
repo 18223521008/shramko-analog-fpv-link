@@ -77,7 +77,8 @@ case "$*" in
     elif [ -f "$S/av" ]; then : > "$S/killed"; fi;;
   'shell pidof analog_view') [ -f "$S/av" ] && echo 14000;;
   *'grep -l shramko /proc/'*) [ "$(get ui stock)" = ours ] && echo /proc/12932/maps;;
-  *'&& echo yes || echo no') [ -f "$S/t4/analog_view" ] && echo yes || echo no;;
+  *'/analog_view ] && echo yes'*)   # "... && echo no" too since 0.4.2; 0.4.1 asked without it
+    if [ -f "$S/t4/analog_view" ]; then echo yes; else case "$*" in *'echo no') echo no;; esac; fi;;
   *'./analog_view stock'*)
     if [ -f "$S/stockfail" ]; then echo "stock: it did not come back"; echo "rc=1"; else set_ agent running; echo "rc=0"; fi;;
   *'./analog_view panel'*) printf 'panel: not ours, untouched\nrc=0\n';;

@@ -19,7 +19,8 @@ has() { grep -aqF -- "$1" "$2" 2> /dev/null; }
 hasnt() { ! grep -aqF -- "$1" "$2" 2> /dev/null; }
 
 # ---- the fence: nothing here may reach a real adb, a real Goggles Link or the real lock ---------------------------
-mkdir -p "$W/bin" "$W/home/Downloads" "$W/goggles"
+# AppData: with USERPROFILE pointed here, PowerShell would otherwise write its cache into the current folder
+mkdir -p "$W/bin" "$W/home/Downloads" "$W/home/AppData/Local" "$W/home/AppData/Roaming" "$W/goggles"
 cp "$HERE/test/stub_adb.sh" "$W/bin/adb"; sed -i 's/\r$//' "$W/bin/adb"; chmod +x "$W/bin/adb"
 export PATH="$W/bin:$PATH" ANALOG_ADB="$W/bin/adb" STUB="$W/goggles" ANALOG_LOCK="$W/lock"
 export HOME="$W/home" USERPROFILE="$W/home" ANALOG_GGL_SETUP="$W/no-installer.exe"
@@ -153,13 +154,13 @@ echo "== DJI Assistant 2 running: Goggles Link is not started"
 for p in "DJI Assistant 2.exe" DJIService.exe DJIBrowser.exe; do
   fresh get_state=unauthorized
   printf '"%s","4321","Console","1","10 K"\r\n' "$p" > "$W/assistant.csv"
-  ANALOG_TEST_TASKLIST="$W/assistant.csv" run assistant start --accept-risk
+  ANALOG_TEST_TASKLIST="$W/assistant.csv" run assistant start --accept-risk --freq 5658
   check "$p: exit 3" test "$RC" -eq 3
   check "$p: close it first" has "REFUSED: Close DJI Assistant 2 first. If it is updating your goggles, let the update finish" "$O/summary.txt"
   check "$p: Goggles Link was not reached, nothing changed" hasnt "Goggles Link: service mode" "$L"
 done
 fresh get_state=unauthorized
-run noassistant start --accept-risk
+run noassistant start --accept-risk --freq 5658
 check "without Assistant the same start gets as far as looking for the installer" has "REFUSED: Shramko Goggles Link 1.6.6 not found" "$O/summary.txt"
 
 if [ "${TEST_SCRIPT_ONLY:-}" = 1 ]; then
