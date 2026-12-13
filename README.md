@@ -14,18 +14,24 @@ FPV simulator. It is an independent, unofficial project — not made, endorsed o
 
 ## Two modes
 
-- **Permanent mode: the main way, in progress.** It lives in the goggles after you switch them off, and you switch
-  between analog and DJI digital in the goggles' own menu. I am building it now; on firmware 01.00.1600 it is based on
+- **Permanent mode: the main way, in progress.** The menu install on firmware 01.00.1600: it lives in the goggles after
+  you switch them off, and you switch between analog and DJI digital in the goggles' own menu. It is based on
   [tinkerglass](https://github.com/tinkerglass-org/tinkerglass)'s install, which already does this.
-- **Temporary mode: ready now** ([v0.4.1-alpha](release/v0.4/README.md)). For anyone who is afraid for their goggles:
-  a Windows PC starts it, everything is wiped when you switch the goggles off, and nothing stays in them.
+- **Temporary mode.** For anyone who is afraid for their goggles: everything is wiped when you switch them off, and
+  nothing stays in them.
+  - Firmware 01.00.1400: from a Windows PC ([v0.4.1-alpha](https://github.com/AndriiShramko/shramko-analog-fpv-link/blob/v0.4.1-alpha/release/v0.4/README.md), a pre-release; the changed
+    launcher has not yet been run on goggles).
+  - Firmware 01.00.1600: a session that lives only in RAM, coming in Shramko Goggles Link.
 
 ## Download
+
+**Close DJI Assistant 2 first, and never start analog while the goggles are updating firmware.** Shramko Goggles
+Link, which these programs run, closes DJI Assistant 2 by force; that can cut an update off.
 
 **Temporary mode, colour, run from a Windows PC (v0.4.1-alpha, 13 December):**
 [analog-v0.4.1-alpha.zip](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/download/v0.4.1-alpha/analog-v0.4.1-alpha.zip)
 (alpha, bench only — sha256 `551fe24c387e4173ad63f3de1268389d364f8834438354276bab4873e75d59b2`). Steps and limits:
-[release/v0.4/README.md](release/v0.4/README.md). You type a few commands in Git Bash and give your camera's frequency.
+[release/v0.4/README.md](https://github.com/AndriiShramko/shramko-analog-fpv-link/blob/v0.4.1-alpha/release/v0.4/README.md). You type a few commands in Git Bash and give your camera's frequency.
 
 **Testers with 01.00.1400 wanted:** a one-click package of the colour version, v0.4.2-alpha, is out as a test build.
 It has **not yet been run on goggles**: [how to test it](https://github.com/AndriiShramko/shramko-analog-fpv-link/issues/134).
@@ -95,7 +101,7 @@ That's all. And if you'd rather:
 > **Status, 2026-12-13: [v0.4.1-alpha](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/tag/v0.4.1-alpha) shows a drone camera's analog picture in colour inside DJI
 > Goggles 3, received by the goggles' own radio.** This is the temporary mode: started from a Windows PC, firmware 01.00.1400. In the test with a
 > drone on R1 (NTSC) the picture was clean: sync 100 %, noise 0 %. **In progress:** the permanent mode, with analog in the goggles'
-> own menu. **Not yet:** an automatic channel scan. The latency is not measured, so do not fly with it.
+> own menu, on firmware 01.00.1600. **Not yet:** an automatic channel scan. The latency is not measured, so do not fly with it.
 > **[Try it and test it](#try-it-and-test-it)** · What works and what does not:
 > **[docs/KNOWLEDGE.md](docs/KNOWLEDGE.md)** · The running log: [docs/STATUS.md](docs/STATUS.md).
 >
@@ -117,7 +123,7 @@ desk is blurred).*
 
 ## Try it and test it
 
-**Temporary mode, colour (v0.4.1-alpha):** follow [release/v0.4/README.md](release/v0.4/README.md). In short: unzip the
+**Temporary mode, colour (v0.4.1-alpha):** follow [release/v0.4/README.md](https://github.com/AndriiShramko/shramko-analog-fpv-link/blob/v0.4.1-alpha/release/v0.4/README.md). In short: unzip the
 [release zip](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/tag/v0.4.1-alpha), open Git Bash in its `v0.4` folder, and with the goggles on USB run
 `bash analog_v04.sh start --accept-risk --freq <MHz> --seconds 600`. The rest of this section is the older v0.3.1,
 black-and-white, with a one-click package and a dry run.
@@ -162,7 +168,7 @@ brick your goggles, and what I cannot promise: [SAFETY.md](SAFETY.md).
 Full list with numbers and dead ends: **[docs/KNOWLEDGE.md](docs/KNOWLEDGE.md)**.
 
 **Works today**
-- **Colour** ([v0.4.1-alpha](release/v0.4/README.md), bench only, started from a PC): tinkerglass's radio hook, colour
+- **Colour** ([v0.4.1-alpha](https://github.com/AndriiShramko/shramko-analog-fpv-link/blob/v0.4.1-alpha/release/v0.4/README.md), bench only, started from a PC): tinkerglass's radio hook, colour
   decoder and display writer, built from source for 01.00.1400. One drone test on 13 December: sync 100 %, noise 0 %,
   60 fields per second. The points below are about our own v0.2 to v0.3.1 path.
 - **A live picture without the rolling wave** ([v0.3.1-alpha](release/v0.3.1/README.md), bench only): a drone's
@@ -287,7 +293,7 @@ we adopted the OpenDJI method, is in [docs/FEASIBILITY.md](docs/FEASIBILITY.md).
 |---|---|
 | [`docs/KNOWLEDGE.md`](docs/KNOWLEDGE.md) | What works, what is a dead end and what is open, with numbers. Read before you start. |
 | [`docs/STATUS.md`](docs/STATUS.md) | What was done, when, with evidence; what is next. |
-| [`release/v0.4/`](release/v0.4/README.md) | The current prerelease: colour, started from a PC, with its full source. |
+| [`release/v0.4/`](release/v0.4/README.md) | Colour, started from a PC, with its full source (v0.4.2, not yet run on goggles). |
 | [`release/v0.3.1/`](release/v0.3.1/README.md) | The previous version (black-and-white), and the start-up and restore code v0.4 uses. |
 | [`docs/contribute/`](docs/contribute/README.md) | Tasks by level (light, medium, heavy, pro), prompts for your AI assistant, how to send work, safety rules. |
 | [`docs/ROADMAP.md`](docs/ROADMAP.md) | Phases, decision points, what "done" means for each. |
