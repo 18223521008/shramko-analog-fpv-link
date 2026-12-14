@@ -769,7 +769,13 @@ def install(adb, zip_path=None, arm=True, backup_dir=None, log=None):
 
 
 def default_zip():
-    return str(Path(resource_path('goggles-mods/dist-tinkerglass')) / PINNED_ZIP)
+    """The pinned bundle that came with the program. A package run inside a frozen program (Shramko Goggles Link runs
+    analog_cli.py in its own interpreter, so sys._MEIPASS is that program's folder, without this bundle) falls back to
+    the package's own copy next to this file (v0.5.3)."""
+    given = Path(resource_path('goggles-mods/dist-tinkerglass')) / PINNED_ZIP
+    if given.is_file():
+        return str(given)
+    return str(Path(__file__).resolve().parents[1] / 'goggles-mods' / 'dist-tinkerglass' / PINNED_ZIP)
 
 
 def default_backup_dir():
@@ -855,7 +861,7 @@ def _install(adb, zip_path, arm, backup_dir, log):
         return {'ok': True, 'dir': p['dir'], 'state': state_word(tgd_status(adb)), 'backup': pc_dir, 'notes': notes}
     _say(log, 'It did not become healthy; taking it back...')
     try:
-        _uninstall(adb, log)        # the same removal as Remove, with its checks (only clean goggles get here)
+        _uninstall(adb, log, zip_path)      # the same removal as Remove, with its checks (only clean goggles get here)
     except AnalogMenuError as e:
         raise AnalogMenuError('the analog menu did not start healthy, and taking it back failed (%s): press Check, then '
                               'Remove' % e) from None
@@ -903,7 +909,7 @@ def _try(adb, zip_path, log):
         sh(adb, '[ ! -L %s ] && [ ! -L %s ] && rm -rf %s' % (root, uploads, shq(stage)))
         raise
     if not commit.get('ram'):
-        _uninstall(adb, log)
+        _uninstall(adb, log, zip_path)
         raise AnalogMenuError('tinkerglass did not confirm the RAM install; it was not started and was taken back')
     _say(log, 'Starting...')
     tgd_ok(adb, 'start --detach', binary='runcon %s %s' % (SESSION_DOMAIN, TGD))
@@ -912,7 +918,7 @@ def _try(adb, zip_path, log):
         _say(log, 'Running until the goggles are switched off: pick ANALOG in Status > Switch.')
         return {'ok': True, 'dir': p['dir'], 'state': state_word(tgd_status(adb))}
     _say(log, 'It did not become healthy; ending it...')
-    _uninstall(adb, log)
+    _uninstall(adb, log, zip_path)
     raise AnalogMenuError('the temporary analog did not start healthy and was ended; the goggles run stock')
 
 
@@ -931,9 +937,10 @@ def _wait_healthy(adb, log, timeout_s=HEALTH_S + 25):
 
 
 # ----------------------------------------------------------------------------------------------- uninstall and boot
-def uninstall(adb, log=None):
-    """Remove tinkerglass with its own tgd, run from a copy outside /vendor; verify; set SELinux back."""
-    return _guard_exit(_uninstall, adb, log)
+def uninstall(adb, log=None, zip_path=None):
+    """Remove tinkerglass with its own tgd, run from a copy outside /vendor; verify; set SELinux back. zip_path: the
+    pinned bundle, whose tgd clears what is left when the installed one is gone (default: default_zip())."""
+    return _guard_exit(_uninstall, adb, log, zip_path)
 
 
 def _read_manifest(adb):
@@ -951,7 +958,7 @@ def _read_manifest(adb):
     return (man, where) if isinstance(man, dict) else (None, None)
 
 
-def _uninstall(adb, log):
+def _uninstall(adb, log, zip_path=None):
     route(adb)          # any Goggles 3 firmware: the way out is never gated (review M5)
     _permissive(adb, log)
     notes = []
@@ -980,7 +987,7 @@ def _uninstall(adb, log):
                 _say(log, 'Clearing what is left: %s' % ', '.join(left))
                 with tempfile.TemporaryDirectory() as tmp:
                     local = Path(tmp) / 'tgd'
-                    data = verify_bundle(default_zip())['files']['bin/tgd']
+                    data = verify_bundle(zip_path or default_zip())['files']['bin/tgd']
                     local.write_bytes(data)
                     adb.push(str(local), '%s/%s' % (OUR_DIR, name))
                 run = 'set -- $(sha256sum ./%s) && [ "$1" = %s ] && chmod 700 ./%s && ./%s' % (name, _sha(data), name,
@@ -1310,7 +1317,7 @@ def main(argv=None, connect_fn=None, out=print):
         elif c == 'try':
             res = try_ram(adb, a.zip, out)
         elif c == 'uninstall':
-            res = uninstall(adb, out)
+            res = uninstall(adb, out, a.zip)
         elif c in ('usb-off', 'usb-on'):
             res = usb_mode(adb, c == 'usb-on', out)
         else:
