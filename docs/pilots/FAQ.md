@@ -1,119 +1,247 @@
 # FAQ for pilots: analog FPV on DJI Goggles 3
 
 Plain answers for people who fly FPV but do not write software. Every answer links to the page it comes from.
-This page describes the project as it stands in the repository's current status log; nothing here is a promise
-about future versions.
+This page follows the README and the release pages as they stand on 13 December 2026. When something is true for one
+version only, the answer says which version and which goggles firmware. Nothing here is a promise about future
+versions.
 
 **1. What does this project do?**
 
-It aims to show ordinary analog 5.8 GHz FPV video inside DJI Goggles 3, using the goggles' own radio and software
-only — no extra receiver box. ([README](../../README.md))
+It shows the picture of an ordinary analog 5.8 GHz FPV camera inside DJI Goggles 3, received by the goggles' own
+radio. No receiver module is added and nothing is soldered. There are two modes. In the permanent mode (firmware
+01.00.1600 only), ANALOG becomes one more aircraft in the goggles' own *Select Aircraft* list and stays there after you
+switch them off. In the temporary mode, everything is wiped when you switch the goggles off. ([README: Two
+modes](../../README.md#two-modes), [README: Where it is now](../../README.md#where-it-is-now), [v0.4.1 release
+instructions](https://github.com/AndriiShramko/shramko-analog-fpv-link/blob/v0.4.1-alpha/release/v0.4/README.md))
 
 **2. Why would I want to use it?**
 
-If you fly both analog and DJI digital, the idea is that one pair of goggles shows both, with no separate analog
-receiver module. On DJI Goggles 3 it works today (see question 7). ([README](../../README.md))
+One pair of goggles can show both analog and DJI digital, with no separate analog receiver module. On firmware
+01.00.1600 (v0.5.2-alpha) you switch between ANALOG and your O4 in the goggles themselves, in *Status > Switch*. On
+firmware 01.00.1400 you start analog from a Windows PC, and you switch the goggles off and on before you use them with
+a DJI drone again. Every version is still an alpha for the bench only (see question 7). ([README: Two
+modes](../../README.md#two-modes), [v0.5.2 release instructions](../../release/v0.5.2/README.md), [v0.4.1 release
+instructions](https://github.com/AndriiShramko/shramko-analog-fpv-link/blob/v0.4.1-alpha/release/v0.4/README.md))
 
 **3. How is it different from a conventional analog receiver?**
 
-Normally you plug a small analog receiver module into your goggles, or fly with a separate box and headset. This
-project reuses the 5.8 GHz radio already inside the Goggles 3 and turns its signal into a picture in software; the
-stock radio has no analog receive mode, so a temporary hook that lives only in the radio chip's memory is the way
-in. ([README: why this was hard](../../README.md#why-this-was-hard-one-paragraph))
+There is no receiver module. The 5.8 GHz radio already inside the Goggles 3 receives the analog signal, and software
+on the goggles turns it into a picture. The stock radio has no analog receive mode, so a volatile hook on the radio
+core is the way in. Which software makes the picture depends on the version. v0.3.1 uses the project's own
+black-and-white decoder. v0.4.1 uses the engine of tinkerglass by Zuim (radio hook, colour decoder, display writer).
+v0.5.2 installs tinkerglass by Zuim with its analog mod by MacieGx. ([README: The short, honest
+version](../../README.md#the-short-honest-version), [README: Where it is now](../../README.md#where-it-is-now), [v0.4.1
+release instructions](https://github.com/AndriiShramko/shramko-analog-fpv-link/blob/v0.4.1-alpha/release/v0.4/README.md),
+[README: Two modes](../../README.md#two-modes))
 
 **4. What equipment do I need?**
 
-DJI Goggles 3 on firmware 01.00.1400, a Windows PC with Git Bash, Python 3.8 or newer and `adb` (Android's
-command-line device tool), a USB-C data cable, Shramko Goggles Link 1.6.6 (a separate Windows program that turns on
-the goggles' service mode), and an analog 5.8 GHz camera and transmitter set to its lowest power. No extra receiver
-hardware is used. ([release instructions](../../release/v0.3.1/README.md))
+DJI Goggles 3 and an analog 5.8 GHz camera with its video transmitter (for v0.5.2: "an analog 5.8 GHz camera or drone
+to look at"). The rest depends on your firmware and version:
+
+- **Firmware 01.00.1600, v0.5.2-alpha:** Windows 10 or 11. Its script downloads adb and Python itself, once, and
+  checks each one. Or any computer with Python 3.9 or newer and adb. You also need the Shramko Goggles Link installer
+  (versions 1.6.6 to 1.7.0) in your Downloads folder: after a power-on the goggles have no adb, so the script runs it
+  to turn on service mode. While the Permanent mode runs, adb is there by itself.
+- **Firmware 01.00.1400, v0.4.1-alpha (colour):** a USB data cable, a Windows PC with Git Bash and adb, the Shramko
+  Goggles Link installer (1.6.6 to 1.7.0; tested with 1.6.6) in your Downloads folder, and your transmitter's
+  frequency in MHz.
+- **Firmware 01.00.1400, v0.4.2-alpha one-click (colour, test build for testers):** a USB-C cable to a port on the PC
+  itself, the drone and its video transmitter on before the start, the camera set to NTSC, and the Shramko Goggles
+  Link installer (1.6.6 to 1.7.0) in Downloads. Windows only.
+- **Firmware 01.00.1400, v0.3.1 one-click (black-and-white):** a USB-C data cable and a Windows PC. The package
+  downloads adb, Python and Git Bash itself, and asks for the Shramko Goggles Link installer (v0.3.1 asks for 1.6.6;
+  newer versions were not verified). Set the camera to NTSC and the transmitter to its lowest power.
+
+Close DJI Assistant 2 first. ([README: Download](../../README.md#download), [v0.5.2 release
+instructions](../../release/v0.5.2/README.md), [v0.4.1 release
+instructions](https://github.com/AndriiShramko/shramko-analog-fpv-link/blob/v0.4.1-alpha/release/v0.4/README.md),
+[one-click package v0.4.2](../../release/oneclick-v0.4/README.md), [one-click
+package](../../release/oneclick/README.md),
+[v0.3.1 release instructions](../../release/v0.3.1/README.md))
 
 **5. Which goggles, computers and firmware are supported?**
 
-DJI Goggles 3 only — other DJI goggle models are out of scope, and the work is verified on firmware 01.00.1400
-only; do not change your goggles' firmware to try it. The computer side is a Windows PC started from Git Bash, and
-testing so far covers one goggles unit on that one firmware. ([release instructions](../../release/v0.3.1/README.md),
-[contributor guide](../contribute/README.md))
+DJI Goggles 3 only; the v0.4 release page lists Goggles 2, Integra and N3 as not supported. Firmware 01.00.1400 has
+v0.3.1 and v0.4.1, both temporary and started from a Windows PC, and v0.4.2 as a test build not yet run on goggles.
+Firmware 01.00.1600 has v0.5.2, with both modes. On any other firmware v0.5.2 refuses `try` and `install` and changes
+nothing, and Shramko Goggles Link's signed list offers no analog version. Do not update your firmware for this, and
+going back to an older firmware is not needed and not advised. On a Mac: for v0.3.1 the dry run works, but a live run
+isn't supported yet; the v0.4 page lists Mac as not supported; v0.5.2 can run from any computer with Python 3.9 or
+newer and adb, but whether it was tried on a Mac is not said in the docs yet. Checks so far were made on one pair of
+goggles. (See also question 16.) ([README: Two modes](../../README.md#two-modes), [README:
+Download](../../README.md#download), [v0.4.1 release
+instructions](https://github.com/AndriiShramko/shramko-analog-fpv-link/blob/v0.4.1-alpha/release/v0.4/README.md),
+[v0.4.2 release instructions](../../release/v0.4/README.md), [v0.5.2 release
+instructions](../../release/v0.5.2/README.md), [Goggles Link contract](../goggles-link-contract.md))
 
 **6. Can I keep using my existing analog cameras and transmitters?**
 
-Probably, if the transmitter is on one of the 68 channels the start script scans and is set to its lowest power, but
-the project has not published a list of cameras and transmitters that work, and it asks testers to report theirs.
-Set the camera to NTSC for now — NTSC and PAL are the two analog
-video standards, and the current build does not show a PAL picture. ([release instructions](../../release/v0.3.1/README.md))
+A list of cameras and transmitters that work is not said in the docs yet; testers are asked to report theirs. How you
+choose the channel depends on the version. On 01.00.1600 (v0.5.2) you pick your camera's band and channel in the
+goggles. On 01.00.1400, v0.4.1 needs your frequency in MHz, for example R1 5658. The channel search in v0.4.2 (bands A
+B E F R) has not yet run on real goggles. v0.3.1 scans 68 channels and wants the transmitter at its lowest power. On
+01.00.1400 set the camera to NTSC (v0.3.1, v0.4.2); a PAL camera was not tried with a drone on v0.4. For v0.5.2, NTSC
+or PAL is not said in the docs yet. ([v0.5.2 release instructions](../../release/v0.5.2/README.md), [v0.4.1 release
+instructions](https://github.com/AndriiShramko/shramko-analog-fpv-link/blob/v0.4.1-alpha/release/v0.4/README.md),
+[v0.4.2 release instructions](../../release/v0.4/README.md), [v0.3.1 release
+instructions](../../release/v0.3.1/README.md))
 
-**7. Can I fly with it?**
+**7. Is it ready for everyday flying?**
 
-Yes. On firmware 01.00.1600 ANALOG sits in the goggles' own menu and shows your analog drone in colour; fly it as you
-fly any analog FPV setup, under the rules where you live. Tell us what you saw, good or bad.
-([release instructions](../../release/v0.5.4/README.md))
+No. Every version (v0.3.1, v0.4.1, v0.4.2 and v0.5.2) is an alpha for the bench only, and the release pages say never
+to fly with it. The latency is not measured. ([README: Where it is now](../../README.md#where-it-is-now), [v0.5.2
+release instructions](../../release/v0.5.2/README.md), [v0.4.1 release
+instructions](https://github.com/AndriiShramko/shramko-analog-fpv-link/blob/v0.4.1-alpha/release/v0.4/README.md),
+[v0.4.2 release instructions](../../release/v0.4/README.md), [v0.3.1 release
+instructions](../../release/v0.3.1/README.md))
 
 **8. What works today?**
 
-A live picture from a drone camera appears in one eyepiece (the right one as worn), received by the goggles' own
-radio. It is clean because v0.2 turned the receiver gain down: DJI's own setting overloads the receiver when the
-drone is close. In the project's measured runs with the drone 3-5 m away, 0.4 % of the picture lines were noisy
-against 16.7 % at DJI's gain. v0.3 keeps that gain; in its first live run about 8970 of NTSC's 15734 lines per
-second reached the screen, and the picture is black-and-white. ([v0.2 release notes: before and after the gain
-change](../../release/RELEASE_NOTES-v0.2.0-alpha.md), [v0.3 release notes](../../release/RELEASE_NOTES-v0.3.0-alpha.md),
-[status log](../STATUS.md), [what works and what does not](../KNOWLEDGE.md))
+- **Firmware 01.00.1400, v0.4.1-alpha (temporary, from a PC):** a colour picture. On 13 December, with one drone with
+  an NTSC camera on R1 (5658 MHz), the picture was clean: sync 100 %, noise 0 %. After each run DJI's radio and stock
+  screen came back. That is one drone, one channel, one pair of goggles, on a table. v0.4.1 is a pre-release; the
+  README notes that its changed launcher has not yet been run on goggles.
+- **Firmware 01.00.1600, permanent mode (v0.5.0 to v0.5.2): in progress**, as the README says. ANALOG is in *Select
+  Aircraft*. Checked with v0.5.0 and v0.5.1, which share their goggles-side code with v0.5.2: the Permanent mode
+  started by itself after a power-off and on, ANALOG found the drone on R1 5658 MHz and showed its picture, and
+  picking O4 Air Unit Pro brought the digital link back. After a Temporary `try` and a power-off, nothing of it ran.
+  For v0.5.2 the README adds that its channel search found a drone on R1 in 12 s. New in v0.5.2: `pause` gives you
+  DJI's own screen and O4 back in seconds, and `resume` brings ANALOG back.
+- **Firmware 01.00.1400, v0.3.1 (also inside the one-click package):** a black-and-white picture from the project's
+  own decoder. Live with the drone, 82.2 % of the picture rows were refreshed on average (75-88 %), about 11800 lines
+  per second. That was v0.3.1 itself; the one-click package was not run with a drone.
+
+([README: Where it is now](../../README.md#where-it-is-now), [README: Two modes](../../README.md#two-modes), [README:
+Download](../../README.md#download), [v0.4.1 release
+instructions](https://github.com/AndriiShramko/shramko-analog-fpv-link/blob/v0.4.1-alpha/release/v0.4/README.md),
+[v0.5.2 release instructions](../../release/v0.5.2/README.md), [v0.3.1 release
+instructions](../../release/v0.3.1/README.md), [one-click package](../../release/oneclick/README.md))
 
 **9. What is still experimental or not working?**
 
-The rolling wave is fixed. In v0.2, when the camera moved, a wave of lines rolled across the picture; the two
-causes were found the same night and v0.3 removes them. It was tested live with a drone on 11 December and reported
-flyable by eye on the stand — a bench observation, not a flight test — though bars of interference still flashed now
-and then; v0.3.1 makes them much smaller ([journal](../journal/2026-12-11-goggles3-clean-picture.md#the-rolling-wave-two-causes-found-the-same-night),
-[v0.3 release notes](../../release/RELEASE_NOTES-v0.3.0-alpha.md), [v0.3.1 release notes](../../release/RELEASE_NOTES-v0.3.1-alpha.md)). What is still open: colour is not decoded yet,
-the receiver gain is tuned for a drone within a few metres, on fast pans the picture splits into horizontal bands
-that lag (#58),
-starting sometimes needs a few radio bring-ups before the picture arms, and only the right eyepiece, NTSC video,
-one goggles unit and one firmware have been tested. Latency has not been proven either.
-([what works and what does not](../KNOWLEDGE.md), [status log](../STATUS.md))
+- **The permanent mode (01.00.1600, v0.5.2)** is still listed as in progress in the README.
+- **v0.4.1 (01.00.1400):** a pre-release; the README notes that its changed launcher has not yet been run on goggles.
+- **v0.4.2 (01.00.1400):** the one-click colour package and the automatic channel search have not yet been run on
+  goggles, only on a PC with a stand-in for them. Testers are wanted.
+- **The "Analog receiver" button** in Shramko Goggles Link ships with version 1.7.1, which is not out yet.
+- **v0.3.1 (01.00.1400):** black and white only. Fast pans split the screen into horizontal bands that lag (#58).
+  After a radio bring-up the capture starts in a good or a bad state at random, so the script tries up to 6
+  bring-ups.
+- **v0.5.2 (01.00.1600):** the BACK-tap escape at power-on is in tinkerglass' code but was not tried on goggles. After
+  you use Shramko Goggles Link 1.7.0's PC screen mode with the Permanent mode installed, switch the goggles off and on.
+- **Mac:** v0.3.1 and v0.4: a live run on a Mac isn't supported yet. v0.5.2 on a Mac: not said in the docs yet.
+- **Across versions:** the latency is not measured on any of them. On v0.4 a PAL camera was not tried with a drone.
+  Checks were made on one pair of goggles.
+
+([README: Two modes](../../README.md#two-modes), [README: Where it is now](../../README.md#where-it-is-now), [README:
+Download](../../README.md#download), [v0.4.2 release instructions](../../release/v0.4/README.md), [v0.3.1 release
+instructions](../../release/v0.3.1/README.md), [v0.5.2 release instructions](../../release/v0.5.2/README.md), [v0.4.1
+release instructions](https://github.com/AndriiShramko/shramko-analog-fpv-link/blob/v0.4.1-alpha/release/v0.4/README.md))
 
 **10. What latency has actually been measured, and what is only a model?**
 
-Glass-to-glass latency — the time from the camera lens to your eye — has not been proven yet. One test saw a
-response 35-55 ms after a screen flash, but it caught too few flashes to count as a measurement; the project's
-model, which is an estimate rather than a result, puts the chain at roughly 25-31 ms on average, and the v0.3
-release notes say its new display writer costs about 5 ms more in the model. Neither figure has been measured, and
-the latency of v0.3 itself is unproven.
-([status log](../STATUS.md), [what works and what does not](../KNOWLEDGE.md))
+Glass-to-glass latency — the time from the camera lens to your eye — has not been measured on any version, v0.4.1
+and v0.5.2 included. In a flash test on the clean picture (window 7), a response showed 35-55 ms after a flash
+(median about 48 ms), but only on 19 % of the flashes; the test needs 25 %. The project's model, an estimate rather
+than a result, puts the v0.1 build at about 25-31 ms on average (p95 about 45-70 ms). On v0.3.1, the whole-field
+writer costs about +5 ms by the model, not measured; `--writer front` removes it and brings the tear back. ([README:
+Where it is now](../../README.md#where-it-is-now), [status log](../STATUS.md), [what works and what does
+not](../KNOWLEDGE.md), [v0.3.1 release instructions](../../release/v0.3.1/README.md))
 
 **11. What is the latency target?**
 
-The stated goal is at most 20 ms glass-to-glass, ideally under 10 ms, with 5 ms as the dream. The near-term
-priority is a clean, flyable picture first, even at 30-50 ms, but the goal of at most 20 ms stays. That is a target
-the project is working toward, not a measured result, and the next question explains why "under 10 ms" can only mean part of the chain. ([status log](../STATUS.md), [README](../../README.md))
+The stated goal is at most 20 ms glass-to-glass, ideally under 10 ms, with 5 ms as the dream. As of 11 December, the
+stated priority was a clean, flyable picture first, even at 30-50 ms, but the goal of at most 20 ms stays. That is a
+target the project is working toward, not a measured result, and the next question explains why "under 10 ms" can
+only mean part of the chain. ([status log](../STATUS.md), [what works and what does not](../KNOWLEDGE.md))
 
 **12. Why can't the average latency be under 10 ms?**
 
-An analog camera reads each point of the scene only once per video field, which happens every 16.7 ms in NTSC and
-alone adds about 8 ms on average — no receiver can remove that. In the project's model, what can go under 10 ms is its own part
-(the receiver plus the display), not the end-to-end average. ([display route study, section 3](../latency/DISPLAY-ROUTE.md))
+An analog camera samples each point of the scene once per field. That costs 8.3 ms on average for NTSC and 10.0 ms for
+PAL, and the camera adds about 2 ms more. So even with an ideal receiver the NTSC floor is about 10.3 ms, whatever is
+built. What can go under 10 ms is the project's own part (the receiver plus the display): 7.1 ms on average in the 9
+December model of the project's own receiver and display. For the colour versions (v0.4.1, v0.5.2), which use
+tinkerglass' decoder and display writer, this is not said in the docs yet. ([display route study, section
+3](../latency/DISPLAY-ROUTE.md#3-why-under-10-ms-mean-glass-to-glass-is-impossible-with-an-analog-camera), [v0.4.1
+release instructions](https://github.com/AndriiShramko/shramko-analog-fpv-link/blob/v0.4.1-alpha/release/v0.4/README.md))
 
 **13. Is it safe for my goggles, and what about my warranty?**
 
-What it changes on the running goggles lives in memory, including a relaxed security setting (SELinux) and USB
-debugging, and a power cycle returns them to stock; nothing is written to the system, the bootloader or the radio's
-calibration, but its program files stay in a folder on the goggles until you delete them. It is an independent, unofficial
-project not made or supported by DJI, and any goggles modification can affect your warranty — the risk is yours.
-([README: safety](../../README.md#safety-and-your-goggles),
-[security policy](../../SECURITY.md))
+The project's one hard line is that the goggles must stay working: every change it makes is volatile or has a tested
+undo. What stays depends on the mode:
+
+- **Temporary, 01.00.1400, v0.4.1:** nothing it changes survives a power-off. It uses the Shramko Goggles Link
+  installer only to switch on service mode.
+- **Temporary, 01.00.1400, v0.3.1:** while it runs it changes the memory of your goggles and their radio. It turns on
+  service mode (USB debugging) and sets SELinux (a security setting) to permissive until power-off. A power cycle
+  returns the goggles to stock; its program files stay in a folder on the goggles until you delete them.
+- On 01.00.1400, switch the goggles off and on after a session, before you use them with a DJI drone.
+- **Temporary, 01.00.1600 (v0.5.2 `try`):** tinkerglass runs from a RAM disk; its settings and log go to
+  `/data/tinkerglass`. After a power-off nothing of it runs or starts; two empty folders stay until you run `end` or
+  `remove`.
+- **Permanent, 01.00.1600 (v0.5.2 `install`):** it writes tinkerglass and its settings to the goggles, plus two small
+  start files that are backed up first, on the goggles and on your PC. `remove` takes it off, and `boot-off` keeps it
+  but does not start it at power-on. If a start is not healthy, the stock DJI menu comes back by itself. `install`
+  leaves tinkerglass' USB mode off. If you turn it on (`usb-on`), any program on the PC can write or delete files on
+  the goggles (all but `/system` and `/vendor`), with no pairing.
+- **Both v0.5.2 modes** set SELinux to permissive until power-off; the Permanent mode sets it again at every power-on
+  until `boot-off` or `remove`. Nothing is written to `/system`, the bootloader, the boot slot, raw partitions or the
+  radio firmware. These goggles have no recovery partition and no known way to reflash them.
+
+It is an independent, unofficial project, not made or supported by DJI. Any goggles modification can affect your DJI
+warranty or account; the risk is yours. ([README: The short, honest
+version](../../README.md#the-short-honest-version), [README: Safety and your
+goggles](../../README.md#safety-and-your-goggles),
+[v0.3.1 release instructions](../../release/v0.3.1/README.md), [v0.3.1 safety notes](../../release/v0.3.1/SAFETY.md),
+[v0.4.1 release
+instructions](https://github.com/AndriiShramko/shramko-analog-fpv-link/blob/v0.4.1-alpha/release/v0.4/README.md),
+[v0.5.2 release instructions](../../release/v0.5.2/README.md), [security policy](../../SECURITY.md))
 
 **14. Is there a one-click installer, and where are the instructions?**
 
-Yes. On firmware 01.00.1600 Shramko Goggles Link 1.7.1 or newer installs analog from its Analog panel (Try it or
-Keep it); the command-line package and its steps: [release/v0.5.4/README.md](../../release/v0.5.4/README.md). On
-01.00.1400 there is a one-click package started from a PC ([release instructions](../../release/v0.3.1/README.md)). Never run
-prebuilt binaries somebody sends you — the official release zip lists a SHA-256 hash (a unique fingerprint) for
-every file and ships the
-full source so you can rebuild them. Technical background lives in the [docs folder](../); tasks for
-contributors are in the [contributor guide](../contribute/README.md).
+- **Firmware 01.00.1400, black-and-white (v0.3.1):** yes. Unzip, double-click `START-HERE-WINDOWS.cmd` and answer its
+  plain-words questions. A live run needs the goggles on USB; the dry run needs none.
+  ([README: Download](../../README.md#download), [one-click package](../../release/oneclick/README.md))
+- **Firmware 01.00.1400, colour (v0.4.2):** a one-click package is out as a test build. It has not yet been run on
+  goggles: [how to test it](https://github.com/AndriiShramko/shramko-analog-fpv-link/issues/134).
+  ([one-click package v0.4.2](../../release/oneclick-v0.4/README.md))
+- **Firmware 01.00.1400, colour (v0.4.1):** not one-click. You type a few commands in Git Bash and give your camera's
+  frequency. The README notes that its changed launcher has not yet been run on goggles. ([README: Two
+  modes](../../README.md#two-modes), [README: Download](../../README.md#download), [v0.4.1 release
+  instructions](https://github.com/AndriiShramko/shramko-analog-fpv-link/blob/v0.4.1-alpha/release/v0.4/README.md))
+- **Firmware 01.00.1600 (v0.5.2):** no Git Bash needed: you type one PowerShell command per step. Its `install` is
+  the permanent install, and `remove` takes it all off. ([v0.5.2 release instructions](../../release/v0.5.2/README.md))
+- **Without a script:** Shramko Goggles Link's "Analog receiver" button will pick the right version for your
+  firmware from a signed list and install it from inside the app. It ships with Shramko Goggles Link 1.7.1, not out
+  yet. ([README: Download](../../README.md#download), [Goggles Link contract](../goggles-link-contract.md))
+
+The v0.3.1, v0.4.1 and v0.5.2 downloads in the README list their SHA-256 (a unique fingerprint); check it before you
+unzip. Close DJI Assistant 2 first, and never start analog while the goggles are updating firmware. ([README:
+Download](../../README.md#download))
 
 **15. How can I follow the project, and how can I help without writing code?**
 
-Watch or star the repository, and read the [status log](../STATUS.md) for the running record of what was done and
-what is next. Without writing code you can take a light task from the [issue list](https://github.com/AndriiShramko/shramko-analog-fpv-link/issues),
-send a test result if you try the prerelease, or help with documentation and translations — see the
-[contributor guide](../contribute/README.md) and [CONTRIBUTING](../../CONTRIBUTING.md).
+Read the [status log](../STATUS.md) for the running record of what was done and what is next. Report v0.3.1 and
+v0.5.2 results in [issue #57](https://github.com/AndriiShramko/shramko-analog-fpv-link/issues/57); for v0.4.1, open
+an [issue](https://github.com/AndriiShramko/shramko-analog-fpv-link/issues) as its page says. Testers with firmware
+01.00.1400 are wanted for v0.4.2 in [issue #134](https://github.com/AndriiShramko/shramko-analog-fpv-link/issues/134),
+and Mac owners can help in [issue #29](https://github.com/AndriiShramko/shramko-analog-fpv-link/issues/29). Without
+writing code you can also take a light task, or help with research, translations and docs — see the [contributor
+guide](../contribute/README.md) and [CONTRIBUTING](../../CONTRIBUTING.md). ([README:
+Download](../../README.md#download), [v0.5.2 release instructions](../../release/v0.5.2/README.md), [v0.3.1 release
+instructions](../../release/v0.3.1/README.md), [v0.4.1 release
+instructions](https://github.com/AndriiShramko/shramko-analog-fpv-link/blob/v0.4.1-alpha/release/v0.4/README.md),
+[v0.4.2 release instructions](../../release/v0.4/README.md))
+
+**16. Which version should I use?**
+
+It depends on your goggles' firmware. Do not update your firmware for this.
+
+- **01.00.1600:** v0.5.2-alpha. Use `try` for the temporary mode or `install` for the permanent one (in progress).
+- **01.00.1400:** v0.4.1-alpha for colour, started from Git Bash. Or the v0.3.1 one-click package for black-and-white
+  with a double-click. Or, as a tester, the v0.4.2 one-click colour package, which has not yet been run on goggles.
+- **Any other firmware:** there is no analog version for it.
+
+([README: Download](../../README.md#download), [README: Two modes](../../README.md#two-modes), [README: Where it is
+now](../../README.md#where-it-is-now), [Goggles Link contract](../goggles-link-contract.md))
