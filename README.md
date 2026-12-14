@@ -48,12 +48,14 @@ and press its "Analog receiver" button: it picks the right analog version for yo
 [signed list of versions](docs/goggles-link-contract.md) and installs it from inside the app. The button ships with
 Shramko Goggles Link 1.7.1, not out yet.
 
-**Goggles on firmware 01.00.1600: analog in the goggles' own menu (v0.5.2-alpha, 13 December):**
-[analog-v0.5.2-alpha.zip](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/download/v0.5.2-alpha/analog-v0.5.2-alpha.zip)
-(alpha, bench only — sha256 `c0092093bf6eb26219587752932ff5806052bc071e4eac95c85842bfae9012af`). Both modes: `try` (gone after power-off) and `install` (stays in the goggles,
-pick ANALOG or your O4 in *Status > Switch*). New: `pause` gives you DJI's own screen and O4 back in seconds, `resume`
-brings ANALOG back, nothing uninstalled. Checked on our Goggles 3 across a power-off and on, and with a drone. No Git Bash needed. Steps, what it
-writes and how to undo it: [release/v0.5.2/README.md](release/v0.5.2/README.md). Shramko Goggles Link picks this version for your goggles
+**Goggles on firmware 01.00.1600: analog in the goggles' own menu (v0.5.4-alpha, 14 December):**
+[analog-v0.5.4-alpha.zip](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/download/v0.5.4-alpha/analog-v0.5.4-alpha.zip)
+(alpha, bench only — sha256 `702c6aa5ff2c62fe68883eed7a6f8995dde1024484f4716cfea57c9f4ced18ab`). Both modes: `try` (gone after power-off) and `install` (stays in the goggles,
+pick ANALOG or your O4 in *Status > Switch*). `pause` gives you DJI's own screen and O4 back in seconds, `resume`
+brings ANALOG back, nothing uninstalled. New in v0.5.4: the analog channel list works while a search runs (the
+joystick moves, the selection stays after the search). Coming from v0.5.3 or older: `remove` (or `end`) first, then
+`install` (or `try`). No Git Bash needed. Steps, what it
+writes and how to undo it: [release/v0.5.4/README.md](release/v0.5.4/README.md). Shramko Goggles Link picks this version for your goggles
 from a [signed list of versions](docs/goggles-link-contract.md). Do not update your firmware for this:
 on 01.00.1400 use v0.4.1 above.
 
