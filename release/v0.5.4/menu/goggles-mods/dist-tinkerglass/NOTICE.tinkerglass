@@ -1,3 +1,16 @@
+===============================================================================
+MODIFIED VERSION
+Modified by Andrii Shramko on 2026-12-14: in the analog mod's channel list
+(mods/analog/channels.c) the joystick moves over the list while a search runs,
+OK shows "Searching: OK works when it ends", and after the search the selection
+stays on the same channel when the new list has it (or on the All channels
+row). Base: tinkerglass commit
+f5042f0e659ed44044d432cf1161fec74ce1bbb6. The change is
+tinkerglass-f5042f0-shramko1-menu-search-nav.patch in this folder; only
+mods/analog/bin/channels differs from the upstream-built bundle (README.md).
+The notices below are upstream's, kept whole.
+===============================================================================
+
 tinkerglass — mod platform for DJI Goggles 3
 Copyright (c) 2026 Zuim
 

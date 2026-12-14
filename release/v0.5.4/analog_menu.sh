@@ -11,7 +11,8 @@
 #   bash analog_menu.sh pause --accept-risk        Permanent: DJI's screen and O4 now; ANALOG comes back with resume
 #   bash analog_menu.sh resume --accept-risk       start the paused Permanent again from this PC
 #
-# The engine is tinkerglass (AGPL-3.0-or-later, commit f5042f0, analog mod by MacieGx), pinned by SHA-256 in
+# The engine is tinkerglass (AGPL-3.0-or-later, commit f5042f0 with our patch of the analog mod's channel list,
+# modified on 2026-12-14, see menu/goggles-mods/dist-tinkerglass/README.md; analog mod by MacieGx), pinned by SHA-256 in
 # menu/orchestrator/analog_menu.py; every file inside the zip is checked too. The Python code in menu/ is
 # Shramko Goggles Link's analog menu module (branch feat/analog-menu-switch, commit fcaca3a), the code that was
 # checked on real goggles on 13.12.2026. Read README.md next to this file first.

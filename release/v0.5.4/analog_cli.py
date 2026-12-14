@@ -468,7 +468,7 @@ def main(argv=None):
             if isinstance(st, dict):
                 result.update(ours=st.get('ours'), ours_reason=st.get('ours_reason'), session=st.get('session'))
         base = [menu_cmd, '--adb', a.adb, '--serial=' + devs[0],
-                '--zip', str(BUNDLE_DIR / 'tinkerglass-0.3.0-dev-f5042f0.zip')]
+                '--zip', str(BUNDLE_DIR / 'tinkerglass-0.3.0-dev-f5042f0-shramko1.zip')]
         if verb == 'end':       # end only a Temporary (or what one left); a Permanent install is removed by remove
             rc, st, err = run_menu(run, ['status'] + base[1:])
             if rc != 0:

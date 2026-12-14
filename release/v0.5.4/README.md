@@ -3,8 +3,8 @@
 **New in v0.5.4:** the goggles' analog menu (quick bar > Search) can be moved through while a search runs.
 Until now the list of the last search stayed on screen for the ~13 s of a new one and only BACK worked. Now the
 joystick moves over it, OK shows "Searching: OK works when it ends", and after the search the selection stays on
-the same channel when the new list has it. Only the analog mod's `channels` program in the tinkerglass bundle
-changed; see `menu/goggles-mods/dist-tinkerglass/README.md`.
+the same channel when the new list has it (or on the All channels row). Only the analog mod's `channels` program
+in the tinkerglass bundle changed; see `menu/goggles-mods/dist-tinkerglass/README.md`.
 
 **New in v0.5.3:** a fix only. `end` and `remove` read the tinkerglass bundle given with `--zip` (the one in this
 package) when the installed tinkerglass is gone, as after a Temporary and a power-off. v0.5.2 looked for it in the
@@ -20,14 +20,21 @@ bundle cannot be read". Nothing else changed.
   (root only, mode 0700), no longer in `/data/local/tmp`, where any program could change them. A backup an older
   version left in `/data/local/tmp/shramko-analog-menu` is only read, never changed or deleted.
 
-The tinkerglass bundle installed on the goggles is the same as in v0.5.0, v0.5.1 and v0.5.2.
+The tinkerglass bundle installed on the goggles is the one of v0.5.0 to v0.5.3 with one file changed, the analog
+mod's `channels` program. Its files differ, so this version takes a tinkerglass that v0.5.3 or older installed for
+an earlier version's: a Permanent one is reported as `ours` false, `ours_reason` `older_ours` (a running Temporary
+of theirs, which has no backup, as `other_tinkerglass`), and `install`, `try` and `resume` refuse it before any
+change. `remove` (for a Temporary `end`, or a power-off) takes it off; then `install` or `try` puts this one on,
+after the power-off that a `remove` of a running Permanent needs anyway (see "Checked on real goggles").
 
 **Alpha, bench only, never to fly.** DJI Goggles 3 with firmware **01.00.1600**. Close DJI Assistant 2 first, and never
 start this while the goggles are updating their firmware.
 
 This release puts **ANALOG** in the goggles' *Select Aircraft* list (*Status > Switch*), next to your DJI air units.
 You pick ANALOG or your O4 in the goggles themselves. The engine is [tinkerglass](https://github.com/tinkerglass-org/tinkerglass)
-by Zuim with its analog mod by MacieGx (AGPL-3.0-or-later), from the pinned, unmodified bundle in `menu/`.
+by Zuim with its analog mod by MacieGx (AGPL-3.0-or-later), from the pinned bundle in `menu/`: upstream commit
+f5042f0 with our change to the analog mod's channel list (modified by Andrii Shramko on 2026-12-14, see
+`menu/goggles-mods/dist-tinkerglass/README.md`).
 
 ## Two modes
 
@@ -156,6 +163,7 @@ are never rebooted by this script. Report what you saw:
 ## Licences
 
 `analog_cli.py`, `analog_menu.ps1`, `analog_menu.sh` and `menu/orchestrator/` are AGPL-3.0-or-later (`LICENSE`). The tinkerglass bundle is
-AGPL-3.0-or-later; its source is the commit named in `menu/goggles-mods/dist-tinkerglass/README.md`. See `NOTICE.md`.
+AGPL-3.0-or-later; its source is the commit named in `menu/goggles-mods/dist-tinkerglass/README.md` with the patch
+file next to it (modified by Andrii Shramko on 2026-12-14). See `NOTICE.md`.
 DJI is a trademark of its owner. This project is independent and unofficial and is not affiliated with, authorized or
 endorsed by DJI.

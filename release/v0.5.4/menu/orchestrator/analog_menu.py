@@ -41,8 +41,8 @@ import deploy_goggles3  # noqa: E402
 import tinkerglass_guard  # noqa: E402
 from _paths import resource_path  # noqa: E402
 
-PINNED_ZIP = 'tinkerglass-0.3.0-dev-f5042f0.zip'
-PINNED_SHA256 = 'd1f2f30648288a326166c221151be9229c0285ba0a90d32162fd8094b274b454'
+PINNED_ZIP = 'tinkerglass-0.3.0-dev-f5042f0-shramko1.zip'
+PINNED_SHA256 = '4f049007ebab28a5826888c52ba6e8024e444d2ac160fc4fd07f37225f2031ad'
 MENU_FW = ('10.00.67.17', '38460')            # ro.dji.build.version, ro.build.version.incremental of 01.00.1600
 PC_FW = {'32055': '01.00.1400'}               # incremental -> firmware where the analog is run from the PC
 FIRMWARE_MENU = '01.00.1600'
