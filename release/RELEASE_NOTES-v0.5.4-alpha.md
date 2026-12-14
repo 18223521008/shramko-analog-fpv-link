@@ -36,8 +36,9 @@ takes a tinkerglass that v0.5.3 (or v0.5.0 to v0.5.2) installed for an earlier v
 - **Permanent:** `status` says `ours` false, `ours_reason` `older_ours`, and `install`, `try` and `resume` refuse with
   `not_ours` before any change. Run `remove` with v0.5.4 (it takes it off and puts back the start files from the
   backup), switch the goggles off and on, then `install`. In Shramko Goggles Link: Remove, then Install.
-- **Temporary** of v0.5.3 that still runs: it has no backup, so it shows as `other_tinkerglass`. `end` it or switch
-  the goggles off and on, then `try` or `install`.
+- **Temporary** of v0.5.3 that still runs: it shows as `older_ours` when a backup of this package is on the goggles
+  from an earlier Permanent, otherwise as `other_tinkerglass`. `end` it (v0.5.4's `end` takes it off) or switch the
+  goggles off and on, then `try` or `install`.
 
 ## Credits
 
@@ -47,8 +48,20 @@ natartos by grom-labs. The bundle in this release is modified (by Andrii Shramko
 
 ## Security
 
-security: items 1–9
+security: items 1–9 OK. The pinned bundle and its SHA-256 are in the program, as before; the only new binary is
+built from tinkerglass f5042f0 and the patch shipped next to it, with no build paths inside; nothing new listens,
+downloads or runs what comes from the network; consent (`--accept-risk`) and the ways back (`end`, `remove`) are
+unchanged.
 
 Checked offline: `release/tests/test_analog_cli_v054.py` (the v0.5.3 cases on v0.5.4, plus checks that only
-`channels` differs from the upstream-built bundle and that a v0.5.3 Permanent counts as `older_ours`). Not run on
-goggles from this package before this release.
+`channels` differs from the upstream-built bundle and that a v0.5.3 Permanent counts as `older_ours`).
+
+Checked on DJI Goggles 3, firmware 01.00.1600, 14.12.2026, without a drone:
+- the new `channels` in a v0.5.3 Temporary: the console path (More > tinkerglass > Mods > Analog FPV > Band and
+  channel) and the quick bar path (Search, OK OK): the selection moves during the search, OK shows the note, and after
+  the search it stays on R1 or on All channels; BACK closes;
+- this zip: `status` over the v0.5.3 Temporary (`older_ours`), `end`, `try` (healthy, the new folder, the new
+  `channels` on the goggles), Select Aircraft > ANALOG: the list moves once the first search has rows; no crash,
+  `dji_glasses` restarted only by `try`.
+The same list over a live picture was checked before the fix with a drone on R1: the joystick moves it once the search
+has ended.
