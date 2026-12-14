@@ -8,7 +8,24 @@ work in progress lives on the branch
 and a glass-to-glass latency of at most 20 ms (ideally under 10 ms, 5 ms as the dream). The goggles must stay
 usable: everything we run on them is volatile or reversible.
 
-## Now (2026-12-13, night): v0.5.2-alpha, Pause and Resume
+## Now (2026-12-14, evening): v0.5.4-alpha, the channel list works during a search
+
+- **Released:** [v0.5.4-alpha](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/tag/v0.5.4-alpha) (Latest; [notes](../release/RELEASE_NOTES-v0.5.4-alpha.md)),
+  `analog-v0.5.4-alpha.zip` sha256 `702c6aa5ff2c62fe68883eed7a6f8995dde1024484f4716cfea57c9f4ced18ab` (1731470 bytes, built three times with the
+  same result). PR [#161](https://github.com/AndriiShramko/shramko-analog-fpv-link/pull/161).
+- **Fixed:** the owner's report: over a live picture the list opened from the quick bar (Search) showed the channels
+  and did not move. tinkerglass' `wait_search()` kept the last list on screen for the ~13 s of a search and dropped
+  every button but BACK. Now the joystick moves during the search, OK says the search is still running, and the
+  selection stays on the same channel (or All channels) after it. One file of the pinned tinkerglass bundle changed
+  (`mods/analog/bin/channels`), with the patch and a dated modification notice in the package.
+- **Evidence (DJI Goggles 3, 01.00.1600, 14 December, no drone):** quick bar, console and Select Aircraft paths; with
+  this exact zip `status` over a v0.5.3 Temporary (`older_ours`), `end`, `try` (healthy). Over a live picture (drone on
+  R1) the list was checked before the fix: it moves once the search has ended.
+- **Upgrade:** v0.5.4 installs into its own folder, so a v0.5.0–v0.5.3 install shows as `older_ours`; `remove` or
+  `end`, then `install` or `try`.
+- **Version channel:** serial 4, 01.00.1600: v0.5.4-alpha recommended, v0.5.3, v0.5.2 and v0.5.1 old.
+
+## Earlier: v0.5.2-alpha, Pause and Resume (2026-12-13, night)
 
 - **Released:** [v0.5.2-alpha](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/tag/v0.5.2-alpha) ([release README](../release/v0.5.2/README.md)),
   `analog-v0.5.2-alpha.zip` sha256 `c0092093bf6eb26219587752932ff5806052bc071e4eac95c85842bfae9012af` (1738709 bytes, built twice from the
