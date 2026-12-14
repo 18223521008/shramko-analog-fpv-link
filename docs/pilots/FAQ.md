@@ -10,7 +10,8 @@ versions.
 It shows the picture of an ordinary analog 5.8 GHz FPV camera inside DJI Goggles 3, received by the goggles' own
 radio. No receiver module is added and nothing is soldered. There are two modes. In the permanent mode (firmware
 01.00.1600 only), ANALOG becomes one more aircraft in the goggles' own *Select Aircraft* list and stays there after you
-switch them off. In the temporary mode, everything is wiped when you switch the goggles off. ([README: Two
+switch them off. In the temporary mode, everything is wiped when you switch the goggles off (nothing of it runs
+after a power-off; a few files or empty folders can stay until you remove them, see question 13). ([README: Two
 modes](../../README.md#two-modes), [README: Where it is now](../../README.md#where-it-is-now), [v0.4.1 release
 instructions](https://github.com/AndriiShramko/shramko-analog-fpv-link/blob/v0.4.1-alpha/release/v0.4/README.md))
 
@@ -107,10 +108,12 @@ instructions](../../release/v0.3.1/README.md))
   started by itself after a power-off and on, ANALOG found the drone on R1 5658 MHz and showed its picture, and
   picking O4 Air Unit Pro brought the digital link back. After a Temporary `try` and a power-off, nothing of it ran.
   For v0.5.2 the README adds that its channel search found a drone on R1 in 12 s. New in v0.5.2: `pause` gives you
-  DJI's own screen and O4 back in seconds, and `resume` brings ANALOG back.
+  DJI's own screen and O4 back within about 30 seconds (if not, it asks you to switch the goggles off and on), and
+  `resume` brings ANALOG back.
 - **Firmware 01.00.1400, v0.3.1 (also inside the one-click package):** a black-and-white picture from the project's
-  own decoder. Live with the drone, 82.2 % of the picture rows were refreshed on average (75-88 %), about 11800 lines
-  per second. That was v0.3.1 itself; the one-click package was not run with a drone.
+  own decoder, in one eyepiece, the right one as worn. Live with the drone, 82.2 % of the picture rows were refreshed
+  on average (75-88 %), about 11800 lines per second. That was v0.3.1 itself; the one-click package was not run with
+  a drone.
 
 ([README: Where it is now](../../README.md#where-it-is-now), [README: Two modes](../../README.md#two-modes), [README:
 Download](../../README.md#download), [v0.4.1 release
@@ -125,12 +128,13 @@ instructions](../../release/v0.3.1/README.md), [one-click package](../../release
 - **v0.4.2 (01.00.1400):** the one-click colour package and the automatic channel search have not yet been run on
   goggles, only on a PC with a stand-in for them. Testers are wanted.
 - **The "Analog receiver" button** in Shramko Goggles Link ships with version 1.7.1, which is not out yet.
-- **v0.3.1 (01.00.1400):** black and white only. Fast pans split the screen into horizontal bands that lag (#58).
-  After a radio bring-up the capture starts in a good or a bad state at random, so the script tries up to 6
-  bring-ups.
+- **v0.3.1 (01.00.1400):** black and white only, and the gain is tuned for a drone close by (tested up to 5 m). Fast
+  pans split the screen into horizontal bands that lag (#58). After a radio bring-up the capture starts in a good or a
+  bad state at random, so the script tries up to 6 bring-ups.
 - **v0.5.2 (01.00.1600):** the BACK-tap escape at power-on is in tinkerglass' code but was not tried on goggles. After
   you use Shramko Goggles Link 1.7.0's PC screen mode with the Permanent mode installed, switch the goggles off and on.
-- **Mac:** v0.3.1 and v0.4: a live run on a Mac isn't supported yet. v0.5.2 on a Mac: not said in the docs yet.
+- **Mac:** v0.3.1 and v0.4: a live run on a Mac isn't supported yet. v0.5.2: its page says `analog_menu.sh` runs on a
+  Mac; whether it was tried on one is not said in the docs yet.
 - **Across versions:** the latency is not measured on any of them. On v0.4 a PAL camera was not tried with a drone.
   Checks were made on one pair of goggles.
 
@@ -142,9 +146,10 @@ release instructions](https://github.com/AndriiShramko/shramko-analog-fpv-link/b
 **10. What latency has actually been measured, and what is only a model?**
 
 Glass-to-glass latency — the time from the camera lens to your eye — has not been measured on any version, v0.4.1
-and v0.5.2 included. In a flash test on the clean picture (window 7), a response showed 35-55 ms after a flash
-(median about 48 ms), but only on 19 % of the flashes; the test needs 25 %. The project's model, an estimate rather
-than a result, puts the v0.1 build at about 25-31 ms on average (p95 about 45-70 ms). On v0.3.1, the whole-field
+and v0.5.2 included. In a flash test in the night to 11 December with the project's own black-and-white decoder
+(before v0.3.0; not v0.4.1 or v0.5.2), a response showed 35-55 ms after a flash (median about 48 ms), but only on 19 %
+of the flashes; the test needs 25 %. The project's model, an estimate rather than a result, puts the v0.1 build at
+about 25-31 ms on average (about 45-70 ms in the worst 1 of 20 cases). On v0.3.1, the whole-field
 writer costs about +5 ms by the model, not measured; `--writer front` removes it and brings the tear back. ([README:
 Where it is now](../../README.md#where-it-is-now), [status log](../STATUS.md), [what works and what does
 not](../KNOWLEDGE.md), [v0.3.1 release instructions](../../release/v0.3.1/README.md))
@@ -161,8 +166,8 @@ only mean part of the chain. ([status log](../STATUS.md), [what works and what d
 An analog camera samples each point of the scene once per field. That costs 8.3 ms on average for NTSC and 10.0 ms for
 PAL, and the camera adds about 2 ms more. So even with an ideal receiver the NTSC floor is about 10.3 ms, whatever is
 built. What can go under 10 ms is the project's own part (the receiver plus the display): 7.1 ms on average in the 9
-December model of the project's own receiver and display. For the colour versions (v0.4.1, v0.5.2), which use
-tinkerglass' decoder and display writer, this is not said in the docs yet. ([display route study, section
+December model of the project's own receiver and display. For v0.4.1 (tinkerglass' colour decoder and display
+writer) and v0.5.2 (tinkerglass with its analog mod), this is not said in the docs yet. ([display route study, section
 3](../latency/DISPLAY-ROUTE.md#3-why-under-10-ms-mean-glass-to-glass-is-impossible-with-an-analog-camera), [v0.4.1
 release instructions](https://github.com/AndriiShramko/shramko-analog-fpv-link/blob/v0.4.1-alpha/release/v0.4/README.md))
 
@@ -217,8 +222,9 @@ instructions](https://github.com/AndriiShramko/shramko-analog-fpv-link/blob/v0.4
   yet. ([README: Download](../../README.md#download), [Goggles Link contract](../goggles-link-contract.md))
 
 The v0.3.1, v0.4.1 and v0.5.2 downloads in the README list their SHA-256 (a unique fingerprint); check it before you
-unzip. Close DJI Assistant 2 first, and never start analog while the goggles are updating firmware. ([README:
-Download](../../README.md#download))
+unzip. Run only the official release zips; never run goggles programs somebody sends you. Close DJI Assistant 2
+first, and never start analog while the goggles are updating firmware. ([README: Download](../../README.md#download),
+[README: How you can help](../../README.md#how-you-can-help))
 
 **15. How can I follow the project, and how can I help without writing code?**
 
