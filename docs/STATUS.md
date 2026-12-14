@@ -23,6 +23,9 @@ usable: everything we run on them is volatile or reversible.
   R1) the list was checked before the fix: it moves once the search has ended.
 - **Upgrade:** v0.5.4 installs into its own folder, so a v0.5.0–v0.5.3 install shows as `older_ours`; `remove` or
   `end`, then `install` or `try`.
+  The way out of an older install works with v0.5.4 itself (Shramko Goggles Link 1.7.1 runs Stop and Remove with the
+  recommended version): on the goggles, over a v0.5.3 Permanent, v0.5.4 `status` (`older_ours`), `boot-off`, `remove`
+  (back to stock, checked against the backup); over a v0.5.3 Temporary, v0.5.4 `end`. Then `try` on the same boot.
 - **Version channel:** serial 4, 01.00.1600: v0.5.4-alpha recommended, v0.5.3, v0.5.2 and v0.5.1 old.
 
 ## Earlier: v0.5.2-alpha, Pause and Resume (2026-12-13, night)
