@@ -23,9 +23,12 @@ print a little differently:
 - **`analog_menu.ps1`** (Windows): it gets adb and Python once, then runs `analog_cli.py`. You see its own few lines
   and then everything `analog_cli.py` prints.
 - **`analog_cli.py`** (any computer with Python and adb): the main program. Its lines start with the time
-  (`12:34:56 ...`), and the last line is always `DONE: ...` or `STOPPED: ...`.
-- **`analog_menu.sh`** (Git Bash, Mac, Linux): it does the same checks itself and its last line is
-  `DONE: <command>` or `FAILED: <command> ...`.
+  (`12:34:56 ...`), and the last line is `DONE: ...` or `STOPPED: ...` (a mistyped command or option prints only its
+  error; with `--json` the last line is one JSON object, for programs).
+- **`analog_menu.sh`** (Git Bash, Mac, Linux): it does the same checks itself. Its last line is `DONE: <command>`,
+  `REFUSED: <reason>` (one of its own checks; nothing was changed) or `FAILED: <command> (exit <n>); the log is
+  <folder>/run.txt`: `analog_menu.py` stopped, and the line just above says why (exit 3 there means it refused before
+  any change).
 
 All three hand the work on the goggles to `menu/orchestrator/analog_menu.py`, and its lines appear in the same
 window. They are listed here too, because they are the ones that say why a command stopped.
@@ -36,9 +39,10 @@ window. They are listed here too, because they are the ones that say why a comma
 |---|---|---|
 | `DONE: <text>` | the command did what `<text>` says | 0 |
 | `REFUSED: <reason>`, then `STOPPED: <reason>` | it stopped **before changing anything** on the goggles | 3 |
-| `FAILED: <reason>`, then `STOPPED: <reason>` | it started changing the goggles and did not finish: read the reason, it says what to do | 1 |
+| `FAILED: <reason>`, then `STOPPED: <reason>` | it did not finish. It may have stopped before any change (the reason then ends `nothing was changed`) or partway: read the reason, it says what to do | 1 |
+| `STOPPED: cannot create the run folder <folder> (<reason>)` | it could not make its log folder on this PC | 1 |
 | `STOPPED: <command> changes the goggles: read README.md, then add --accept-risk` | you left out `--accept-risk` (`-AcceptRisk` in PowerShell) | 2 |
-| one short line about an option, such as `--label: 1 to 40 of A-Z a-z 0-9 . _ -` | a typo in the command | 64 |
+| `usage: analog_cli.py ...` and `analog_cli.py: error: ...`, or one short line about an option, such as `--label: 1 to 40 of A-Z a-z 0-9 . _ -` | a typo in the command word or an option (for example `--accept-risk`) | 64 |
 
 Each run keeps its log in its own folder, `runs/<date>-<time>-<command>` next to the scripts (`timeline.txt`, with
 `result.json` from `analog_cli.py` or `run.txt` from `analog_menu.sh`). Attach that folder's files when you report a problem on
@@ -61,8 +65,13 @@ names.
 - `running: analog_menu.py <command>` (`analog_cli.py`, `analog_menu.sh`): the checks on the PC passed, and the work
   on the goggles begins. `end` and `remove` show `uninstall` here.
 - `SELinux is already permissive (switched since the goggles were powered on).` (`analog_menu.py`): SELinux was
-  already switched to permissive earlier in this power-on, so nothing needs doing. Other SELinux lines next to it come
-  from the shared SELinux step in `menu/orchestrator/deploy_goggles3.py`; they are progress, too.
+  already switched to permissive earlier in this power-on, so nothing needs doing. The other SELinux lines come from
+  the shared SELinux step in `menu/orchestrator/deploy_goggles3.py`. The indented ones are progress. If instead you see
+  `SELinux report (read-back mismatch)`, a block of recovery steps, `The goggles stopped answering during setup...`, or
+  a final line that starts `SelinuxWriteMismatch:` or `SelinuxNoAnswer:`, stop there. **Do:** switch the goggles off
+  and on (that sets SELinux back) and report it with the run folder. That shared block was written for Shramko
+  Goggles Link: its `--uninstall` and reflash steps are not for this package, whose way back is `status`, then `end`
+  or `remove`.
 
 **`try` (Temporary)**, from `analog_menu.py` unless marked:
 
@@ -142,12 +151,12 @@ Notes `remove` may print before it finishes (`analog_menu.py`). They are not err
 | State | Meaning | What to do |
 |---|---|---|
 | `not_installed` | nothing of tinkerglass is on the goggles | `try` or `install` |
-| `temporary_until_power_off` | a `try` runs; it is gone after a power-off | `end`, or switch the goggles off |
+| `temporary_until_power_off` | a `try` runs; it stops at power-off, but its empty folders stay until `end` | `end` (now, or after a power-off) |
 | `on_at_power_on` | Permanent: it starts at every power-on | nothing; `pause`, `boot-off` or `remove` when you want |
 | `installed_not_at_power_on` | Permanent, but it does not start at power-on (after `boot-off`) | `boot-on` to start it at power-on again |
 | `turned_off` | installed, but switched off completely | `boot-on` turns it on again |
 | `paused_after_failed_starts` | the start at power-on paused itself after starts that never became healthy | report it; `remove` takes it off |
-| `firmware_changed` | DJI's firmware changed since the install, so the start is skipped at every power-on | `remove`, then `install` |
+| `firmware_changed` | DJI's firmware changed since the install, so the start is skipped at every power-on | `remove`; then `install` only if the goggles still have 01.00.1600 (on any other firmware it refuses) |
 | `leftovers` | nothing runs or starts, but folders or a start line of an earlier tinkerglass are there | `remove` clears them |
 | `unknown` | tinkerglass on the goggles gave no usable status | `remove` clears it |
 
@@ -169,9 +178,11 @@ Notes `remove` may print before it finishes (`analog_menu.py`). They are not err
   - `adb was not found after unpacking.` or `Python was not found after unpacking.` **Do:** delete the tools folder
     (`%LOCALAPPDATA%\ShramkoAnalogFPVLink\tools` unless you gave `-ToolsDir`) so both are downloaded again; if it
     repeats, report it.
-  - `-ExpectDevice: ...`, `-ExpectIncremental: ...`, `-Label: ...`, `-GogglesLinkSetup: the path of an existing
-    installer file`: an option has a wrong value. These options are for programs that start the package; you can
-    leave them out.
+  - `-ExpectDevice: ...`, `-ExpectIncremental: ...`, `-Label: ...`: an option has a wrong value. These three are for
+    programs that start the package; you can leave them out.
+  - `-GogglesLinkSetup: the path of an existing installer file`: `-GogglesLinkSetup <installer>` names the Shramko
+    Goggles Link installer when it is not in Downloads (the PowerShell form of `--ggl-setup`). **Do:** give the full
+    path of the `.exe`.
 - `STOPPED: <command> changes the goggles: read README.md, then add --accept-risk` (`analog_cli.py`), or a `RISK
   NOTICE.` that ends `If you accept this, run the same command again with --accept-risk at the end.`
   (`analog_menu.sh`): every command except `status` needs you to accept the risk. **Do:** read the README, then run
@@ -221,14 +232,17 @@ Notes `remove` may print before it finishes (`analog_menu.py`). They are not err
 - `REFUSED: the adb device is not a DJI Goggles 3 (e3t_zv902)` (`analog_cli.py`, `analog_menu.sh`), or `these are not
   DJI Goggles 3 (model <model>); the analog menu is offered for Goggles 3 only; nothing was changed`
   (`analog_menu.py`): the package works on Goggles 3 only.
-- `REFUSED: the adb device has a serial number this program does not pass on: <serial>`, `REFUSED: the adb device is
-  <serial>, not <serial>` and `... not the expected <serial>: nothing was changed`, `... the goggles have firmware
-  build <build>, not the expected <build>: nothing was changed` (`analog_cli.py`): a program that started the package
-  asked for other goggles than the ones on USB. Nothing was changed.
+- `REFUSED: the adb device has a serial number this program does not pass on: <serial>` (`analog_cli.py`): the one
+  device adb sees has an unusual serial number, so it is not taken for the goggles. Nothing was changed. **Do:**
+  unplug everything but the DJI Goggles 3 and start again; if it repeats, report it.
+- `REFUSED: the adb device is <serial>, not <serial>` and `... not the expected <serial>: nothing was changed`, `...
+  the goggles have firmware build <build>, not the expected <build>: nothing was changed` (`analog_cli.py`): a program
+  that started the package asked for other goggles than the ones on USB. Nothing was changed.
 
-#### The firmware, the package and the goggles' folders (still nothing changed)
+#### The firmware, the package and the goggles' folders (nothing of analog is changed)
 
-From `analog_menu.py`; `analog_cli.py` shows each one as `REFUSED:` or `FAILED:` and then `STOPPED:`.
+From `analog_menu.py`; `analog_cli.py` shows each one as `REFUSED:` or `FAILED:` and then `STOPPED:`. Some of them
+come after SELinux was already set to permissive; that stays until the goggles are switched off.
 
 - `these goggles have firmware 01.00.1400: the goggles' own menu needs 01.00.1600; nothing was changed`: on
   01.00.1400 use the [one-click package](#the-one-click-package-v042-firmware-01001400) instead.
@@ -272,7 +286,7 @@ From `analog_menu.py`; `analog_cli.py` shows each one as `REFUSED:` or `FAILED:`
   **Do:** `end` ends a Temporary.
 - `it is turned off (boot-never): boot-on turns it on again; nothing was changed` (`resume`). **Do:** `boot-on`.
 - `the DJI firmware changed since the install: Remove, then Install; nothing was changed` (`resume`). **Do:**
-  `remove`, then `install`.
+  `remove`; `install` again only works while the goggles have 01.00.1600. Do not change the firmware for this.
 - `an O4 aircraft was armed when analog last looked: starting now would make the goggles forget ANALOG; disarm it,
   then switch the goggles off and on; nothing was changed` (`resume`): starting now would hand ANALOG over to the O4.
   **Do:** disarm the O4 aircraft, switch the goggles off and on (analog starts by itself at power-on).
@@ -306,10 +320,13 @@ goggles once more.
   committed but returned no install id; it was not started` (`install`). **Do:** run `status`; if anything is left,
   `end` or `remove` it, then try again.
 - `tinkerglass started well but was not settled: <reason>` (`install`). **Do:** report it with the run folder.
-- `installed and running, but tinkerglass' own USB mode could not be turned off (<reason>): run usb-off before
-  boot-on`, `... so it no longer starts at power-on: run usb-off, then boot-on`, or `..., nor its start at power-on
-  (<reason>): run usb-off before the next power-on` (`install`): ANALOG runs now, but one setting did not take.
-  **Do:** run the commands the line names.
+- `installed and running, but tinkerglass' own USB mode could not be turned off (<reason>), so it no longer starts at
+  power-on: run usb-off, then boot-on`, or `..., nor its start at power-on (<reason>): run usb-off before the next
+  power-on` (`install`): ANALOG runs now, but one setting did not take. **Do:** run the commands the line names.
+- `tinkerglass on the goggles gave no usable status (<reason>)`, `tgd <step>: no answer (<output>)`, or another error
+  text from tinkerglass' own tool (`analog_menu.py`, any command that works on the goggles): tinkerglass did not answer
+  as expected. **Do:** run `status`, then `end` (Temporary) or `remove` (anything else); `remove` uses the package's
+  own copy of the tool when the installed one is broken. Report it with the run folder.
 - `It did not become healthy: stopping it again (review 7)...`, then `it did not become healthy within <n> s and was
   stopped: DJI's screen and O4 run; switch the goggles off and on to start it as at every power-on.` (`resume`). If
   it ends `tinkerglass gave ANALOG up: at the next power-on the goggles start with DJI's O4; pick ANALOG again in
@@ -321,8 +338,10 @@ goggles once more.
 - `the tinkerglass session did not stop (<reason>): switch the goggles off and on` (`analog_menu.py`). **Do:** what
   it says.
 - `paused, but DJI's <program> did not come back within <n> s: switch the goggles off and on (analog starts again at
-  power-on as before)` (`analog_menu.py`; `analog_cli.py` ends with exit code 1 and `needs_power_cycle`): tinkerglass
-  stopped, but DJI's screen or radio program did not start again by itself. **Do:** switch the goggles off and on.
+  power-on as before)` (after `pause`), or `it did not become healthy and was stopped, but DJI's <program> did not
+  come back within <n> s: ...` (after `resume`) (`analog_menu.py`; `analog_cli.py` ends with exit code 1 and
+  `needs_power_cycle`): tinkerglass stopped, but DJI's screen or radio program did not start again by itself. **Do:**
+  switch the goggles off and on.
 - `after the removal: <what is left>. Switch the goggles off and on, then press Check, then End or Remove again. The
   copy of the two start files is on this PC in ShramkoGogglesLink/analog-menu-backup.` (`analog_menu.py`): `end` or
   `remove` could not clear everything. **Do:** switch the goggles off and on, run `status`, then `end` or `remove`
@@ -330,8 +349,6 @@ goggles once more.
 
 #### Rare: the program itself
 
-- `FAILED: <command> (exit <n>); the log is <folder>/run.txt` (`analog_menu.sh`): `analog_menu.py` stopped; the line
-  just above says why.
 - `FAILED: <error>: <details> (report it: <link to issue #57>)` (`analog_cli.py`): an error the program did not
   expect. **Do:** report it with the run folder.
 - `analog_menu.py refused its arguments (<n>)`, `analog_menu.py ended with exit code <n>`, `status after the failure
@@ -344,9 +361,11 @@ goggles once more.
 
 These are the lines of [release/oneclick-v0.4/src](../../release/oneclick-v0.4/README.md): `START-HERE-WINDOWS.cmd`
 starts `_oneclick/launcher.ps1` (the first window), which opens a second window, **"status"**, run by
-`_oneclick/oneclick_run.sh`. The live lines in the status window (`== LIVE on ...`, `live R1 5658 MHz | ...`,
-`RESTORED: ...` and so on) come from the start script and are explained in
-[the v0.3.1 part](#the-start-script-v031-analog_startsh) below.
+`_oneclick/oneclick_run.sh`. Between its own lines, the status window shows the lines of the start script it runs,
+`_app/v0.4/analog_v04.sh` ([release/v0.4](../../release/v0.4/README.md)). That script uses the v0.3.1 pre-flight
+(lock, service mode, SELinux, firmware check), so those lines and their refusals are the ones in
+[the v0.3.1 part](#before-the-radio-starts-pre-flight-service-mode-selinux-firmware-install); its main lines of its
+own are in section 2 below.
 
 ### 1. A good run, in order
 
@@ -356,7 +375,7 @@ starts `_oneclick/launcher.ps1` (the first window), which opens a second window,
   camera in DJI Goggles 3 (firmware 01.00.1400 only), for the bench, nothing left after a power-off.
 - `RISK NOTICE (short; the full texts are SAFETY.md and DISCLAIMER.md in this folder)` and its points, then
   `Type R to read the full texts, YES to accept the risk and go on, anything else to quit`. **Do:** type `R` to open
-  SAFETY.md and DISCLAIMER.md, then `YES` to go on. Anything else ends with `You did not accept. Nothing was done.
+  SAFETY.md and DISCLAIMER.md, then `YES` **in capital letters** to go on (`yes` in small letters counts as no). Anything else ends with `You did not accept. Nothing was done.
   Closing.` (With `-AcceptRisk` you see `Risk accepted with -AcceptRisk.` instead.)
 - `Step 1 of 4: helper programs`: the first time it downloads adb, Python and Git Bash (Git Bash only when Git for
   Windows is not on the PC): `Downloading: <what>`, `From: <address>  (<n> MB, once; please wait)`, `Checksum OK.`,
@@ -377,30 +396,53 @@ starts `_oneclick/launcher.ps1` (the first window), which opens a second window,
   preparation and channel search; `When a line with the word 'live' appears, look into the goggles: the colour picture
   is coming.`; no double-tap; `TO STOP: press ENTER in this window. (Ctrl+C does the same.)`; the restore takes about
   a minute, do not unplug or close the window.
-- After you press Enter: `How it ended (exit code <n>):` and the plain-words ending (below).
+- When the run ends (you pressed Enter, the time ran out, or it stopped by itself): `How it ended (exit code <n>):`
+  and the plain-words ending (section 3).
 - `REPORT FOR THE TESTERS: <zip>`, `Please attach it to issue #57 and tell us what camera and transmitter you used and
   what you saw:` and a link. The zip has the logs, with the user name, serial numbers and MAC addresses masked
   (`collect_report.py`).
 
 **Back in the first window** (`launcher.ps1`):
 
-- `The status window has closed (exit code <n>).`, `HOW IT ENDED` and the same plain-words ending again, then
+- `The status window has closed (exit code <n>).`, `HOW IT ENDED` and the same `How it ended ...` lines again, then
   `Report for the testers: <zip>` and `Attach it to issue #57 and tell us your camera, transmitter and what you saw:
-  <link>`.
+  <link>`. It names the newest report zip in the runs folder: if the status window said the zip could not be made,
+  attach that run folder's files instead.
 - `Switch the goggles off and on before you use them with a DJI drone.`, then `Press Enter to close this window`.
 
 The link printed after "issue #57" goes to
 [issue #134](https://github.com/AndriiShramko/shramko-analog-fpv-link/issues/134), the test report for v0.4.2. Put
 your report there.
 
-### 2. How it ended (the plain-words ending)
+### 2. The start script's own lines in the status window
+
+From `release/v0.4/analog_v04.sh`, in the order they come:
+
+- `channel search: looking for your transmitter (is the drone on?)`, then `channel search: <channel>, <MHz> MHz
+  (estimated <dBm> dBm)`: it found your transmitter. (Skipped when you gave `-Channel`.)
+- `NO VIDEO on any channel: is the drone on, with an analog camera and its video transmitter?`: nothing to show; the
+  run restores and ends. **Do:** switch the transmitter on before the start; camera analog and NTSC.
+- `video plane: free`, or `video plane: DJI still feeds it; waiting up to <n> s. If the goggles show their CAMERA
+  VIEW, double-tap them ONCE`: DJI's camera view still holds the screen. **Do:** only while this line waits, and only
+  if the goggles show their camera view, double-tap them once. `video plane: free after <n> s` means it worked.
+- `radio: restart with the hook (DJI's radio service stops while it runs)`, then `live: <MHz> MHz for <s> s`: the
+  picture starts. Look into the goggles; do not double-tap them now.
+- `RESTORED: DJI radio firmware and panel back; service mode and SELinux stay until you power the goggles off`: the
+  restore after the run went well.
+- `RESTORED: stopped before the radio or the screen was touched; there was nothing to put back`: the run stopped
+  before it changed anything.
+- `!!! NOT FULLY RESTORED: ... - power the goggles off and on (everything v0.4 changes is undone by a reboot)`.
+  **Do:** switch the goggles off and on.
+
+### 3. How it ended (the plain-words ending)
 
 `oneclick_run.sh` reads the run's `summary.txt` and prints one of these endings, in the status window and again in
 the first window.
 
 - `The goggles are back to normal (DJI digital mode). Service mode stays on until you switch them off.` and `Switch
-  the goggles off and on before you use them with a DJI drone.`: **a good run.** Switch the goggles off and on before
-  you fly a DJI drone.
+  the goggles off and on before you use them with a DJI drone.`: the restore went well. It also shows after a run that
+  was stopped before the picture started; whether you saw a picture is in the lines above. **Do:** switch the goggles
+  off and on before you fly a DJI drone.
 - `No video: is the drone on, with an analog camera set to NTSC, one to three metres from the goggles?` and `(If it is
   on and still no picture: is the camera analog, not digital? Set it to NTSC and try again.)` **Do:** what it says;
   switch the transmitter on **before** the start.
@@ -420,15 +462,21 @@ the first window.
 - `Shramko Goggles Link did not give the report this start needs. Switch the goggles off and on, wait for the DJI
   picture, start again.`
 - `Another run is still marked as active. If none is running, delete the lock folder named in the line above and start
-  again.`
+  again.` **Do:** make sure no other status window is open, then delete the lock folder. Its path is in the `REFUSED:
+  another session holds ...` line in the status window and in the run's `summary.txt` (the first window does not
+  repeat it).
 - `A file of this package was changed or damaged. Download the zip again from the release page and extract it
   fresh.`
 - `DJI's own picture kept the screen. If the goggles show their camera view, double-tap them once; if they show a blue`
   / `live view, switch them off and on. Then start again.`
 - `The radio did not come up in a good state this time. Switch the goggles off and on, then start again;` / `if it
   repeats, tell us in issue #57.`: put that report on issue #134, like the zip.
-- `The start was stopped. The reason is in the line that starts with REFUSED:`, followed by that line: a refusal with
-  no plain words of its own. Look it up in [the v0.3.1 part](#before-the-radio-starts-pre-flight-service-mode-selinux-firmware-install).
+- `The start was stopped. The reason is in the line that starts with REFUSED:`, followed by up to two `REFUSED:`
+  lines: a refusal with no plain words of its own. Refusals about the lock, service mode, SELinux or the firmware are
+  in [the v0.3.1 part](#before-the-radio-starts-pre-flight-service-mode-selinux-firmware-install). The others come from
+  v0.4's own checks (for example `the goggles copies differ from the pinned sha256`, `radio image set incomplete`,
+  `dji_glasses with the GUI library did not start`). **Do:** switch the goggles off and on, start again, and if it
+  repeats send the report zip.
 - `The run ended in a way this program has no plain words for. Look at summary.txt in the run folder or send the
   report zip.`
 
@@ -439,7 +487,7 @@ After some of these endings one more line says how the restore went:
 - `!!! The goggles may not be fully back to normal. Switch them OFF and ON now: that undoes everything this program
   changed.` **Do:** switch the goggles off and on now. (It can also be the only ending line.)
 
-### 3. When something is wrong in the first window
+### 4. When something is wrong in the first window
 
 Every stop in `launcher.ps1` reads `STOPPED: <reason>`, then `Nothing was changed on your goggles. If you need help,
 say what this window showed in:` and a link. Then `Press Enter to close this window`, and Windows' own `Press any key
@@ -483,7 +531,7 @@ to continue . . .` (from `START-HERE-WINDOWS.cmd`).
   exit code <n>. The report zip below has the logs.`: shown under `HOW IT ENDED` when the status window left no
   plain-words ending.
 
-### 4. When something is wrong in the status window
+### 5. When something is wrong in the status window
 
 - `The start did not finish cleanly (exit code <n>). Putting the goggles back to normal now (about a minute).`: the
   start script ended without its own restore, so the status window restores. Wait; do not unplug.
@@ -491,16 +539,21 @@ to continue . . .` (from `START-HERE-WINDOWS.cmd`).
 - `No consent given: start this from START-HERE-WINDOWS.cmd.`: `oneclick_run.sh` was started on its own. **Do:**
   start `START-HERE-WINDOWS.cmd`.
 - `Cannot create <folder>`: the runs folder (`%USERPROFILE%\shramko-analog-runs` unless you gave `-RunsDir`) could not
-  be made. **Do:** check that the disk has space.
+  be made (a full disk, or a `-RunsDir` you cannot write to). From the launcher this usually shows up as a red
+  PowerShell error in the first window instead. **Do:** free some space, or give a `-RunsDir` you can write to.
 
-### 5. Stopping by hand
+### 6. Stopping by hand
 
-`START-HERE-WINDOWS.cmd -StopOnly` (from READ-ME-FIRST.txt, for when the status window was closed or the PC slept):
+`START-HERE-WINDOWS.cmd -StopOnly` (from READ-ME-FIRST.txt, for when the status window was closed or the PC slept).
+It skips the risk notice but still shows `Step 1 of 4: helper programs`, and it can stop with the DJI Assistant 2
+line above. Then:
 
 - `Putting the goggles back to normal in a second window...`, and in that window `Putting the goggles back to normal
   (about a minute). Do not unplug and do not close this window.` (`oneclick_run.sh`), then the ending and `Report:
-  <zip>`.
-- `Done (exit code <n>). Switching the goggles off and on also undoes everything.` (`launcher.ps1`).
+  <zip>`. That window closes by itself when it is done: its ending is kept in `RESULT.txt` in the newest
+  `<date>-<time>-stop` folder in `%USERPROFILE%\shramko-analog-runs`.
+- `Done (exit code <n>). Switching the goggles off and on also undoes everything.` (`launcher.ps1`). If the exit code
+  is not 0, switch the goggles off and on.
 
 ---
 
