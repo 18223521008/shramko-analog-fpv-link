@@ -1,6 +1,6 @@
 # Third-party projects
 
-No third-party source tree is vendored into this repo. The one piece of third-party code we carry is
+No third-party source tree is vendored into this repo. One piece of third-party code we carry is
 [`demod/cvbs_snap/opendji_s2_sdr_daemon_snap.patch`](demod/cvbs_snap/opendji_s2_sdr_daemon_snap.patch), a patch
 against OpenDJI's MIT `sdr/s2_sdr_daemon.c`. Its context lines are OpenDJI code (MIT); the lines it adds are ours
 (AGPL-3.0-or-later). Other projects are referenced for research and (for the fallback path) as the reused base.
@@ -15,6 +15,15 @@ Pinned in release v0.1.0-alpha: OpenDJI `sdr/` at commit `65a5b2e73352068deb1c56
 the bring-up script with our changes) and natartos `mods/eyepiece/bridge` at commit
 `f51ba1de3c288e4bd931928750f281b464577c9e` (AGPL-3.0-or-later, Copyright (c) 2026 grom-labs; ported into the video
 writer `sdr_plane_out.c`).
+
+Pinned in releases v0.5.0-alpha to v0.5.4-alpha: [tinkerglass](https://github.com/tinkerglass-org/tinkerglass) at
+commit `f5042f0e659ed44044d432cf1161fec74ce1bbb6` (AGPL-3.0-or-later, Copyright (c) 2026 Zuim; the analog mod by
+MacieGx; based on toolya — https://toolya.dev — and natartos by grom-labs), shipped as a built bundle with its
+licence and notices. v0.5.0 to v0.5.3 carry it unmodified (`tinkerglass-0.3.0-dev-f5042f0.zip`, SHA-256 `d1f2f30648288a326166c221151be9229c0285ba0a90d32162fd8094b274b454`).
+**Modified by Andrii Shramko on 2026-12-14** for v0.5.4: a patch of `mods/analog/channels.c` lets the channel list
+be moved through while a search runs (its context lines are tinkerglass code, AGPL-3.0-or-later; the lines it adds
+are ours, same licence). The patch, how it was built and the one changed file (`mods/analog/bin/channels`) are in
+[`release/v0.5.4/menu/goggles-mods/dist-tinkerglass/`](release/v0.5.4/menu/goggles-mods/dist-tinkerglass/README.md).
 
 | Project | Use here | License (verify at source) |
 |---|---|---|
