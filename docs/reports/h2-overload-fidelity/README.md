@@ -163,13 +163,28 @@ python3 -I -B docs/reports/h2-overload-fidelity/h2_metrics.py \
 ```
 
 `--self-test` prints a JSON object with `verdict` for a known-circular synthetic signal and is
-**simulated**, not a result about the radio. `--data-dir` computes, per file and per block length
+**simulated**, not a result about the radio; it exits non-zero when a check fails. `--data-dir`
+computes, per file and per block length
 (64/256/1024/4096): rms, signed rail counts at ±2047, mean-removed circularity
 `|mean(z²)|/mean(|z|²)` (whole file, per-block median/p90), `|z|` percentiles, the fitted axis
-`0.5·arg(mean(z²))` and its circular SD, the LS coefficient `k` of `z − k·conj(z−m)` per block
-and per `|z|` decile, and the repeated-step census. It reads the 8-byte `[I_a,Q_a,I_b,Q_b]`
+`0.5·arg(mean(z²))` and its circular SD, the mean-removed complex conjugate projection
+`r = Σy²/Σ|y|²` of `y = z − mean(z)` (fields `projection_abs`, `projection_arg_rad`,
+`projection_residual_fraction`, whole file, per 1 024-step block and per `|z|` decile), and the
+repeated-step census. `|r|` is the circularity `ρ`; `r` is a projection statistic, **not** a
+forward image coefficient (§4.2). It reads the 8-byte `[I_a,Q_a,I_b,Q_b]`
 layout and lane `a` only (mask `0x04`, lane `b` invalid). For `adc` files it reports results under
 both 15.36 and 30.72 MS/s interpretations without choosing one.
+
+**Schema migration (this correction).** The projection JSON keys are now
+`conjugate_projection_whole_file`, `conjugate_projection_per_1024` and
+`conjugate_projection_amplitude_bins`; the former `k_whole_file`, `k_per_1024`,
+`k_amplitude_bins` and `fit_k_on_image` keys and the function name `fit_k` are retired. Nothing in
+the repository consumes the old keys, so there is no compatibility shim: a model-derived forward
+coefficient is never written under a projection key. For the projection fields, empty or
+non-finite estimator input yields `null` (undefined statistics) and zero-variance input keeps
+`0.0`; the JSON the helper writes is strict (no `NaN` or `Infinity`). A zero-byte `.iq` file is not
+handled by the command line: it stops with an `IndexError` before any JSON is written, as it did
+before this change.
 
 Record with every run: file SHA-256 against `SHA256SUMS.txt`, Python and numpy versions, the
 script's SHA-256, the exact command line, and the commit of every upstream file read. Publish the
@@ -183,7 +198,7 @@ decoded-line counts.**
 | `rho` | `|mean(z²)| / mean(|z|²)`, mean-removed | block length always stated |
 | `rho_1024` | same over non-overlapping 1 024-step blocks | median, p90, full distribution |
 | `axis` | `0.5·arg(mean(z²))` | circular SD across blocks |
-| `k` | LS coefficient of `z − k·conj(z−m)` | report `|k|`, `arg k`, residual per conditioning |
+| `r` (conjugate projection) | `r = Σy²/Σ|y|²` for `y = z − mean(z)`; `|r|` = circularity, `arg r` = projection phase, residual `1 − |r|²` | projection statistic only — **not** an identifiable forward image coefficient; under the proper-source single-tap model `y = x + k·conj(x)` it equals `2k/(1+|k|²)`, which needs explicit assumptions and a `|k| ≤ 1` branch. Report `|r|`, `arg r`, residual per conditioning |
 | `p1/median` | 1st percentile of `|z|` over its median, in dB | gated to drone-on / high state |
 | `rail_pm` | share with any component at ±2047 | signed counts too |
 | `repeat_frac` | share of steps equal to the previous step | artefact census |
@@ -201,7 +216,7 @@ without a stated block length, any cross-revision comparison of line counts.
 | D7 | Four-combiner dry-runs (selection, arg-sum MRC, weight-capped, null-masked) on identical real and synthetic data | P0 | **G1**: if the combiner alone explains the direction, stop generator work |
 | D2 | `(rho, null depth)` against the image and additive loci | P1 | decides image-family vs additive-family |
 | D3 | Null location: fixed instantaneous frequency (filter) vs fixed carrier phase (additive), plus porch window on `t_a0c` | P1 | H3 co-factor |
-| D4 | **Decisive:** `k` per 1 024/256/64 and per `|z|` decile; change-point detection | P1 | selects any future stage; no generator change without it |
+| D4 | **Decisive:** conjugate projection `r` per 1 024/256/64 and per `|z|` decile; change-point detection | P1 | selects any future stage; no generator change without it |
 | D5 | Per-1 ms `rho`, rail/null burstiness, cross-correlation with rms | P2 | H5/H6 |
 | D6 | `arg z` histogram `kπ/2` test, signed rail asymmetry | P2 | H4; report counts (≈5 samples at 0.016 %) |
 | D8 | Inter-lane error correlation on `t_a0c`/`b5_0c` (raw dumps are single-antenna) | P1 | decorrelation fix vs null-structure fix |
@@ -210,7 +225,8 @@ without a stated block length, any cross-revision comparison of line counts.
 Dependency: `D0 → D1 → D2/D3/D6`; `D7 → (no combiner explanation) → D4 → D5/D8 → D9`.
 Confounders: `adc` rate/centre unsettled (U3 "likely 30.72 MS/s", unproven), 1 024-sample
 circularity bias, 1.3 % repeated-step DMA artefact, scan-state confounding of the older p1
-figure, self-reference bias in fitting `k` to an already-collapsed signal, version-dependent line
+figure, self-reference bias in fitting the conjugate projection to an already-collapsed signal,
+version-dependent line
 counts, single-gain/single-unit/2 ms windows, and no same-moment post/ADC pair. Report every
 number both with and without artefact excision where D0 says it matters.
 
@@ -269,8 +285,9 @@ no per-file tuning; scanner 0 BLOCK.
    `w7-near-on-post`, one `adc` case, plus the two-lane pairs where the observable exists), one
    parameter set.
 2. Joint, not marginal, targets: whole-file circularity, per-block distribution, axis rotation,
-   per-block correction residual, rail share, rms, `|z|` p1/median, clicks/ms, post-correction
-   slip rate. Matching circularity but not the correction residual **fails**.
+   per-block projection residual (`1 − |r|²`, the least-squares residual of the conjugate
+   projection — not a post-correction residual), rail share, rms, `|z|` p1/median, clicks/ms,
+   post-correction slip rate. Matching circularity but not the projection residual **fails**.
 3. Combining **direction** correct on ≥8/10 seeds (overload-like pair ⇒ MRC > best single;
    clean+distorted ⇒ selection ≥ MRC). Never target 101/142/31/24.
 4. Byte-identity for existing seeds with new flags off; tests green; scanner clean; no `.iq`

@@ -12,6 +12,10 @@ The --self-test path uses a deterministic synthetic signal only; it is a check o
 the estimator code, NOT a measurement of the radio. For adc-tap files the rate and
 centre frequency are unsettled upstream, so a "rate_note" field records both
 plausible interpretations and no conclusion is drawn from the choice.
+
+Output is strict JSON: statistics that are undefined (empty input, non-finite
+samples) are reported as null, non-finite floats are never emitted, and a failing
+--self-test exits non-zero.
 """
 import argparse
 import json
@@ -35,20 +39,35 @@ def read_lane_a(path):
 
 
 def rho(z):
-    """Mean-removed circularity |mean(z^2)| / mean(|z|^2)."""
+    """Mean-removed circularity |mean(z^2)| / mean(|z|^2).
+
+    Empty input keeps the historical 0.0. Input containing NaN or infinity makes
+    the statistic undefined: None (JSON null) is returned instead of a
+    non-finite value.
+    """
     if z.size == 0:
         return 0.0
+    if not np.all(np.isfinite(z)):
+        return None
     y = z - z.mean()
     den = float(np.mean(np.abs(y) ** 2))
     return float(abs(np.mean(y ** 2)) / den) if den > 0 else 0.0
 
 
 def block_stats(z, n):
-    """Median/p90 circularity, axis (rad) and circular SD over n-step blocks."""
+    """Median/p90 circularity, axis (rad) and circular SD over n-step blocks.
+
+    Blocks containing non-finite samples are undefined and are excluded from the
+    aggregates (and from the block count); if no block is defined every field is
+    null.
+    """
     vals, axes = [], []
     for s in range(0, z.size - n + 1, n):
         b = z[s:s + n]
-        vals.append(rho(b))
+        v = rho(b)
+        if v is None:
+            continue
+        vals.append(v)
         y = b - b.mean()
         axes.append(0.5 * np.angle(np.mean(y ** 2)))
     if not vals:
@@ -62,20 +81,56 @@ def block_stats(z, n):
             "axis_circular_sd": sd}
 
 
-def fit_k(z):
-    """Least-squares coefficient k of z - k*conj(z-m); also the correction residual."""
+def fit_conjugate_projection(z):
+    """Mean-removed complex conjugate projection of z onto conj(z).
+
+    With y = z - mean(z), r = sum(y^2) / sum(|y|^2) is the least-squares
+    coefficient c of the regression y ~ c * conj(y): |r| is the circularity of
+    y, arg(r) is the projection phase, and the normalised least-squares
+    residual of that regression is 1 - |r|^2.
+
+    r is a projection statistic. It is NOT generally an identifiable forward
+    image coefficient of y = x + k * conj(x): only for a proper (circular)
+    source does r = 2k / (1 + |k|^2), that mapping needs explicit model
+    assumptions and a |k| <= 1 branch (it is invariant under
+    k -> 1/conj(k)). Never substitute a model-derived forward coefficient
+    under these keys.
+
+    Undefined input (empty, or any non-finite sample) returns None for all
+    three fields (JSON null). Finite input with zero variance (constant or
+    singleton) keeps the historical 0.0 values, matching rho()'s
+    zero-denominator rule.
+    """
+    z = np.asarray(z)
+    undefined = {"projection_abs": None, "projection_arg_rad": None,
+                 "projection_residual_fraction": None}
+    if z.size == 0 or not np.all(np.isfinite(z)):
+        return dict(undefined)
     y = z - z.mean()
     c = np.conj(y)
     den = float(np.vdot(c, c).real)
-    k = complex(np.vdot(c, y) / den) if den > 0 else 0j
-    resid = y - k * c
+    r = complex(np.vdot(c, y) / den) if den > 0 else 0j
+    resid = y - r * c
     power = float(np.mean(np.abs(y) ** 2))
-    return {"abs_k": abs(k), "arg_k_rad": float(np.angle(k)),
-            "residual_fraction": float(np.mean(np.abs(resid) ** 2) / power) if power > 0 else 0.0}
+    out = {"projection_abs": abs(r), "projection_arg_rad": float(np.angle(r)),
+           "projection_residual_fraction": float(np.mean(np.abs(resid) ** 2) / power) if power > 0 else 0.0}
+    if not all(math.isfinite(v) for v in out.values()):
+        return dict(undefined)      # overflow on finite-but-huge input
+    return out
 
 
 def amplitude_bins(z, n_bins=10):
-    """fit_k per |z| decile: the decisive time-vs-amplitude conditioning from D4."""
+    """Conjugate projection per |z| decile: the time-vs-amplitude conditioning from D4.
+
+    Deciles whose selection is empty (tied amplitudes, constant modulus) keep a
+    count of 0 and null projection fields. Empty input, or input containing a
+    non-finite sample, makes the deciles undefined: every bin is returned with
+    null edges, a count of 0 and null projection fields (JSON null).
+    """
+    if z.size == 0 or not np.all(np.isfinite(z)):
+        return [{"bin": i, "amp_lo": None, "amp_hi": None, "count": 0,
+                 "projection_abs": None, "projection_arg_rad": None,
+                 "projection_residual_fraction": None} for i in range(n_bins)]
     a = np.abs(z)
     edges = np.percentile(a, np.linspace(0, 100, n_bins + 1))
     out = []
@@ -83,7 +138,7 @@ def amplitude_bins(z, n_bins=10):
         lo, hi = edges[i], edges[i + 1]
         sel = z[(a >= lo) & (a <= hi)] if i == n_bins - 1 else z[(a >= lo) & (a < hi)]
         entry = {"bin": i, "amp_lo": float(lo), "amp_hi": float(hi), "count": int(sel.size)}
-        entry.update(fit_k(sel))
+        entry.update(fit_conjugate_projection(sel))
         out.append(entry)
     return out
 
@@ -122,9 +177,9 @@ def file_metrics(path, adc=False):
         "mag_median": float(np.median(mag)),
         "p1_over_median_db": float(20 * math.log10(max(1e-12, np.percentile(mag, 1) / max(1e-12, np.median(mag))))),
         "blocks": [block_stats(z, n) for n in BLOCKS],
-        "k_whole_file": fit_k(z),
-        "k_per_1024": [fit_k(z[s:s + 1024]) for s in range(0, z.size - 1023, 1024)],
-        "k_amplitude_bins": amplitude_bins(z),
+        "conjugate_projection_whole_file": fit_conjugate_projection(z),
+        "conjugate_projection_per_1024": [fit_conjugate_projection(z[s:s + 1024]) for s in range(0, z.size - 1023, 1024)],
+        "conjugate_projection_amplitude_bins": amplitude_bins(z),
         "repeats": repeat_census(z),
         "layout": "[Ia,Qa,Ib,Qb], lane a only (mask 0x04), 8 bytes/step, int16 LE",
     }
@@ -137,6 +192,27 @@ def file_metrics(path, adc=False):
     return d
 
 
+SELF_TEST_CIRCULAR_RHO_MAX = 0.15
+SELF_TEST_RHO_IDENTITY_TOL = 0.05
+SELF_TEST_EXACT_TOL = 1e-9
+SELF_TEST_FORWARD_COEFFICIENT_GAP = 0.2
+
+
+def balanced_four_phase_source(n=4096, amplitude=1000.0):
+    """Deterministic balanced four-phase proper source (mean 0, mean(x^2) = 0).
+
+    Equal counts of +A, +jA, -A and -jA permuted by a stride coprime with n, so
+    the moments are exact to machine precision without an RNG: the same bytes
+    on every run. Used by --self-test because the projection of
+    x + k*conj(x) then has the closed-form expectation r = 2k/(1+|k|^2).
+    """
+    if n % 4 or math.gcd(7, n) != 1:
+        raise ValueError("n must be divisible by 4 and coprime with the stride 7")
+    base = amplitude * np.array([1.0, 1.0j, -1.0, -1.0j])
+    idx = (np.arange(n) * 7) % n
+    return np.tile(base, n // 4)[idx]
+
+
 def self_test():
     """Deterministic synthetic checks of the estimators (simulated, not radio data)."""
     rng = np.random.default_rng(20261212)
@@ -144,10 +220,36 @@ def self_test():
     z = (rng.normal(size=n) + 1j * rng.normal(size=n)) * 1000.0   # known-circular
     r = rho(z)
     b = block_stats(z, 1024)
-    # z - k conj(z) with a circular input has circularity 2k/(1+k^2) [algebra].
+    # Gaussian circular input through z - k conj(z) has circularity 2k/(1+k^2) [algebra].
     k = 0.724
     y = z - k * np.conj(z)
     expected = 2 * k / (1 + k ** 2)
+    image_rho = rho(y)
+
+    # Balanced four-phase proper source: projection values with exact expectations.
+    x = balanced_four_phase_source(n)
+    proj = fit_conjugate_projection(x + k * np.conj(x))
+    proj_imag = fit_conjugate_projection(x + 0.6j * np.conj(x))
+    expected_abs = abs(expected)                       # 0.9500215198244822
+    expected_resid = 1 - expected_abs ** 2             # 0.09745911187038092
+    expected_imag_abs = 2 * 0.6 / (1 + 0.6 ** 2)       # 0.8823529411764706
+    imag_phase_err = float(abs(np.angle(np.exp(
+        1j * (proj_imag["projection_arg_rad"] - np.pi / 2)))))
+
+    checks = {
+        "circular_input_rho_below_max": r < SELF_TEST_CIRCULAR_RHO_MAX,
+        "wl_image_rho_identity": abs(image_rho - expected) < SELF_TEST_RHO_IDENTITY_TOL,
+        # Mutation control: at k = 0.724 the projection is 0.9500, never 0.724.
+        "projection_matches_closed_form":
+            abs(proj["projection_abs"] - expected_abs) < SELF_TEST_EXACT_TOL,
+        "projection_is_not_forward_coefficient":
+            abs(proj["projection_abs"] - k) > SELF_TEST_FORWARD_COEFFICIENT_GAP,
+        "projection_residual_is_1_minus_rho2":
+            abs(proj["projection_residual_fraction"] - expected_resid) < SELF_TEST_EXACT_TOL,
+        "projection_phase_sign_positive_imaginary":
+            abs(proj_imag["projection_abs"] - expected_imag_abs) < SELF_TEST_EXACT_TOL
+            and imag_phase_err < SELF_TEST_EXACT_TOL,
+    }
     return {
         "status": "simulated",
         "note": "synthetic data only; this is an estimator check, not a radio measurement",
@@ -156,13 +258,32 @@ def self_test():
         "circular_input_rho": r,
         "circular_input_rho_1024_median": b["rho_median"],
         "wl_image_k": k,
-        "wl_image_rho_measured": rho(y),
+        "wl_image_rho_measured": image_rho,
         "wl_image_rho_expected": expected,
-        "wl_image_identity_ok": abs(rho(y) - expected) < 0.05,
-        "fit_k_on_image": fit_k(y),
+        "wl_image_identity_ok": checks["wl_image_rho_identity"],
+        "conjugate_projection_on_image": proj,
+        "conjugate_projection_checks": checks,
         "repeat_census_clean": repeat_census(z),
-        "verdict": "PASS" if r < 0.15 and abs(rho(y) - expected) < 0.05 else "FAIL",
+        "verdict": "PASS" if all(checks.values()) else "FAIL",
     }
+
+
+def json_safe(obj):
+    """Recursively replace non-finite numbers with None so the output is strict JSON."""
+    if isinstance(obj, dict):
+        return {k: json_safe(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [json_safe(v) for v in obj]
+    if isinstance(obj, (bool, np.bool_)):
+        return bool(obj)
+    if obj is None or isinstance(obj, str):
+        return obj
+    if isinstance(obj, (int, np.integer)):
+        return int(obj)
+    if isinstance(obj, (float, np.floating)):
+        v = float(obj)
+        return v if math.isfinite(v) else None
+    return obj
 
 
 def main(argv=None):
@@ -174,7 +295,8 @@ def main(argv=None):
     ap.add_argument("--output", help="write JSON here (default: stdout)")
     a = ap.parse_args(argv)
     if a.self_test:
-        result = {"verdict": self_test()["verdict"], "self_test": self_test(),
+        st = self_test()
+        result = {"verdict": st["verdict"], "self_test": st,
                   "limitations": ["synthetic data only", "no real recording was read"]}
     elif a.data_dir:
         files = sorted(Path(a.data_dir).glob("*.iq"))
@@ -193,13 +315,13 @@ def main(argv=None):
         }
     else:
         ap.error("use --self-test or --data-dir")
-    text = json.dumps(result, indent=2, sort_keys=True) + "\n"
+    text = json.dumps(json_safe(result), indent=2, sort_keys=True, allow_nan=False) + "\n"
     if a.output:
         Path(a.output).write_text(text)
         print("wrote", a.output)
     else:
         sys.stdout.write(text)
-    return 0 if result.get("verdict") in ("PASS", "computed", "FAIL") else 1
+    return 0 if result.get("verdict") in ("PASS", "computed") else 1
 
 
 if __name__ == "__main__":
