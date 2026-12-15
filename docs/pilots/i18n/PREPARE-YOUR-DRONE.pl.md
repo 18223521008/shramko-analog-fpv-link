@@ -8,7 +8,7 @@ projekt prosi też, żeby nadajnik wideo (VTX) pracował z **niską mocą, w odl
 (zobacz README projektu). Dlatego zanim zaczniesz, ustaw kamerę na NTSC, a VTX na najniższą
 moc na wybranym przez siebie kanale. Ta strona pokazuje, jak to zrobić.
 
-Kilka pojęć, wyjaśnionych raz:
+Najpierw kilka pojęć:
 - **NTSC / PAL** — dwa analogowe standardy wideo. NTSC to ok. 30 obrazów na sekundę; PAL to 25.
   Ten projekt dekoduje NTSC. Wiele kamer można przełączać między nimi; niektóre mają tylko NTSC.
 - **Menu OSD** (OSD menu) — małe menu ustawień, które kamera rysuje na obrazie wideo. Otwierasz
@@ -28,7 +28,7 @@ Kilka pojęć, wyjaśnionych raz:
    To, co tam widać (NTSC lub PAL), jest bieżącym ustawieniem. (Ścieżki w menu dla
    poszczególnych kamer są w tabeli poniżej.)
 
-2. **Niech gogle Ci to powiedzą.** Analogowe gogle i monitory wykrywają standard w chwili
+2. **Niech gogle ci to powiedzą.** Analogowe gogle i monitory wykrywają standard w chwili
    złapania sygnału i wyświetlają/nagrywają w pasującej rozdzielczości; wiele ma przełącznik
    `NTSC / PAL / Auto`. Przykład z instrukcji Skyzone Cobra X V2: *"The NTSC and PAL system
    format can be supported to be automatically switched"* (pol.: „formaty NTSC i PAL mogą być
@@ -37,30 +37,30 @@ Kilka pojęć, wyjaśnionych raz:
 
 3. **Rozpoznaj po obrazie albo po nagraniu.** NTSC to **525 linii łącznie (ok. 480 widocznych),
    ok. 29,97 fps**; PAL to **625 linii (576 widocznych), 25 fps**. Plik DVR o rozdzielczości
-   640/720×480 to więc NTSC; 720×576 to PAL. PAL wygląda na nieco wyższy/ostrzejszy, ale jest
+   640/720×480 to więc NTSC; 720×576 to PAL. PAL ma nieco więcej linii i ostrzejszy obraz, ale jest
    wolniejszy; NTSC ma odrobinę mniejsze opóźnienie.
    Źródła: <https://pysdr.org/content/fpv_video.html> oraz
    <https://oscarliang.com/fpv-camera-latency/>
 
-**Jeśli standard jest zły, zobaczysz to.** Niezgodność między kamerą a goglami objawia się jako
-**przewijający się („płynący”) obraz, czarny pas, utrata koloru (obraz czarno-biały) albo
-ciemny obraz**. Rozwiązanie: ustaw kamerę i gogle na ten sam standard (w tym projekcie NTSC).
+**Jeśli standard jest zły, zobaczysz to.** Niezgodność między kamerą a goglami objawia się
+**przewijającym się („płynącym”) obrazem, czarnym pasem, utratą koloru (obraz czarno-biały) albo
+ciemnym obrazem**. Rozwiązanie: ustaw kamerę i gogle na ten sam standard (w tym projekcie NTSC).
 Źródło (objawy): instrukcja Skyzone Cobra X V2, powyżej.
 
 ---
 
 ## 2. Kamera po kamerze: jak przełączyć na NTSC
 
-Wszystkie linki zostały otwarte i potwierdzono, że się ładują, w trakcie zbierania materiałów.
+Wszystkie linki zostały otwarte podczas zbierania materiałów i działały.
 Tam, gdzie udało się otworzyć tylko kopię instrukcji producenta u sprzedawcy albo dystrybutora
 w UE (własne strony producentów blokują automatyczne odczytywanie), jest to napisane wprost,
 a strona samego producenta też jest podana. Dokładne brzmienie pozycji menu, którego nie dało
-się odczytać z otwartej strony, jest oznaczone, żebyś mógł je sprawdzić w papierowej instrukcji
+się odczytać z otwartej strony, jest oznaczone, żeby można je było sprawdzić w papierowej instrukcji
 z pudełka, zanim mu zaufasz.
 
 ### Kamery, które przełączasz (NTSC/PAL do wyboru)
 
-| Kamera | Jak ustawić NTSC | Instrukcja / źródło (otwarte i się ładuje) |
+| Kamera | Jak ustawić NTSC | Instrukcja / źródło (otwarte, działa) |
 |---|---|---|
 | **Caddx Ratel 2** | Podłącz płytkę menu (joystick), włącz zasilanie, otwórz menu OSD, ustaw **TV System → NTSC** (system TV → NTSC). Fabrycznie ustawiona na PAL. | [team-blacksheep.com](https://team-blacksheep.com/products/prod:caddx_ratel_2_r) — podaje "TV System: NTSC & PAL (switchable)" (przełączany). Dokładna nazwa pozycji menu pochodzi z papierowej instrukcji Ratel 2 (nie odczytano jej z otwartej strony): sprawdź w pudełku. |
 | **Caddx Baby Ratel 2** | Krótko naciśnij joystick na płytce menu → **MAIN MENU → VIDEO setting → NTSC/PAL → SAVE EXIT** (menu główne → ustawienia wideo → NTSC/PAL → zapisz i wyjdź). | [Instrukcja Baby Ratel 2 (kopia dystrybutora w UE)](https://www.rotorama.com/assets/docs/cceb27227ad5fca864de5ca2565e099a/46382-1/caddx-baby-ratel-2-manual-en.pdf). Strona producenta: caddxfpv.com (nie udało się otworzyć). |
@@ -73,7 +73,7 @@ z pudełka, zanim mu zaufasz.
 
 ### Kamery / whoopy tylko NTSC (nic do ustawiania)
 
-Te urządzenia wychodzą z fabryki jako NTSC i nie mają przełącznika PAL — są już gotowe dla tego
+Te urządzenia fabrycznie działają w NTSC i nie mają przełącznika PAL — są już gotowe dla tego
 projektu. Wystarczy ustawić gogle na NTSC (albo Auto) i wybrać kanał.
 
 | Dron / kamera | Dlaczego nic nie trzeba ustawiać | Źródło (otwarte i się ładuje) |
@@ -91,7 +91,7 @@ SYSTEM). Sprawdź, którą faktycznie masz.
 > **Uwaga o oznaczeniu `not found` (nie znaleziono).** Tam, gdzie ten poradnik mówi, że strony
 > producenta „nie udało się otworzyć” albo że nazwa pozycji menu jest „niezweryfikowana”, jest
 > to uczciwie wskazana luka: własne strony producentów blokowały automatyczne odczytywanie
-> podczas zbierania materiałów. Ostatnie słowo ma papierowa instrukcja z pudełka Twojej kamery
+> podczas zbierania materiałów. Ostatnie słowo ma papierowa instrukcja z pudełka twojej kamery
 > — sprawdź w niej dokładną ścieżkę w menu, zanim zaczniesz na niej polegać.
 
 ---
