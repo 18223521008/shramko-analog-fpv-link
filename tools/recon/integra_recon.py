@@ -87,13 +87,17 @@ HOST_COMMANDS = {
     "adb": ("adb", ["devices", "-l"]),
 }
 
-# Part B plan: what WOULD be read on the goggles if a read-only shell existed. Never executed here.
+# Part B plan: what WOULD be read on the goggles if a read-only shell existed. Never executed here; it is
+# shown to the operator and parsed only from recorded outputs (--fixture). NOTE: the radio_sha256 entry
+# uses shell globbing (`*`) only to show the operator which files it means. A real Part B must stay
+# no-shell (on_device_guard forbids shell metacharacters) and expand those paths itself, e.g. list the
+# directory first and hash each file, rather than relying on a shell to expand the glob.
 ON_DEVICE_PLAN = [
     ("props", "model / firmware / build properties", "getprop"),
     ("dt_model", "device-tree model and compatible strings", "cat /proc/device-tree/model /proc/device-tree/compatible"),
     ("cpuinfo", "CPU / SoC", "cat /proc/cpuinfo"),
     ("radio_ls", "radio firmware directory listing", "ls -laR /vendor/modem_firmware /vendor/firmware"),
-    ("radio_sha256", "radio firmware file hashes (catalogue only)",
+    ("radio_sha256", "radio firmware file hashes (catalogue only; paths shown with a glob, see note above)",
      "sha256sum /vendor/modem_firmware/* /vendor/modem_firmware/*/*"),
 ]
 ON_DEVICE_ALLOWED = {"getprop", "cat", "ls", "sha256sum"}
@@ -488,7 +492,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--menu-model", help="model name as shown in the goggles' own menu (issue step 1).")
     ap.add_argument("--menu-firmware", help="firmware version exactly as shown in the goggles' own menu.")
     ap.add_argument("--out", default=os.path.join("recon-out", "integra"), help="output folder (keep out of git).")
-    ap.add_argument("--force-model", action="store_true", help="report a device that is not identified as Integra.")
+    ap.add_argument("--force-model", action="store_true",
+                    help="report a device that is not identified as Integra (never overrides the BootROM-mode refusal).")
     args = ap.parse_args(argv)
 
     os_name = host_os(args.host_os if args.host_os != "auto" or not args.fixture else "linux")
@@ -549,7 +554,15 @@ def main(argv: list[str] | None = None) -> int:
 
     ident = identify(dev, args.menu_model)
     print(f"Selected {dev['vid']}:{dev['pid']} at {dev['location']!r}: identity {ident['verdict']}")
-    if ident["verdict"] in ("not-integra", "bootrom-mode") and not args.force_model:
+    if ident["verdict"] == "bootrom-mode":
+        # BootROM / recovery mode is always refused: --force-model is for another MODEL you own,
+        # never for a device in recovery mode, and does not override this.
+        print(f"Refusing: bootrom-mode ({ident.get('evidence', '')}). "
+              "Switch the unit off and on by hand to leave this mode; --force-model does not override it.")
+        for n in ident.get("notes", []):
+            print(f"  {n}")
+        return 2
+    if ident["verdict"] == "not-integra" and not args.force_model:
         print(f"Refusing: {ident.get('model_hint') or ident['verdict']} ({ident.get('evidence', '')}). "
               "Use --force-model only for another unit you own.")
         for n in ident.get("notes", []):

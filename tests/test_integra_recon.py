@@ -177,6 +177,14 @@ def test_bootrom_mode_is_refused(no_subprocess, tmp_path):
     assert ir.main(["--fixture", str(fx), "--out", str(tmp_path / "out")]) == 2
 
 
+def test_force_model_does_not_override_bootrom_mode(no_subprocess, tmp_path):
+    fx = _fixture_copy(tmp_path)
+    _edit_sysfs(fx, lambda t: t["1-2"].update(idProduct="0040"))
+    out = tmp_path / "out"
+    assert ir.main(["--fixture", str(fx), "--out", str(out), "--force-model"]) == 2
+    assert not out.exists()
+
+
 def test_never_picks_the_first_of_several_dji_devices(no_subprocess, tmp_path, capsys):
     fx = _fixture_copy(tmp_path)
     _edit_sysfs(fx, lambda t: t.update({"1-5": dict(t["1-2"], serial="SECONDSYNTHSERIAL")}))
