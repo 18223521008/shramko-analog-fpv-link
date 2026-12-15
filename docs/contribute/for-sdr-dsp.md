@@ -5,8 +5,8 @@ from your desk.
 
 **What the project is.** Shramko Analog FPV Link shows ordinary analog 5.8 GHz FPV video on DJI Goggles 3 through the
 goggles' own radio. The radio hands us raw I/Q, and the goggles' ARM cores do the FM discriminator, the sync and the
-line placement in software. For pilots it means one pair of goggles for their digital and their analog quads. It is
-an alpha for the bench. Where it stands: [docs/STATUS.md](../STATUS.md). What works and what was a dead end:
+line placement in software. For pilots it means one pair of goggles for their digital and their analog quads. It
+works today in the goggles' own menu on firmware 01.00.1600. Where it stands: [docs/STATUS.md](../STATUS.md). What works and what was a dead end:
 [docs/KNOWLEDGE.md](../KNOWLEDGE.md).
 
 Real recordings from our radio are in the repository ([demod/data](../../demod/data/README.md)), and the reference

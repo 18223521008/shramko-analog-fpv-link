@@ -8,7 +8,7 @@ does is wiped when you switch them off, and nothing stays in them. **This releas
 **v0.4.2 has not yet been run on goggles**, only on a PC with a stand-in for them; testers: [issue #134](https://github.com/AndriiShramko/shramko-analog-fpv-link/issues/134).
 
 An analog 5.8 GHz drone camera, shown in colour inside DJI Goggles 3 by the goggles' own radio. No receiver module,
-nothing soldered. Alpha, **for the bench only, never to fly**. Read [SAFETY.md](../../SAFETY.md) and
+nothing soldered. Read [SAFETY.md](../../SAFETY.md) and
 [DISCLAIMER.md](../../DISCLAIMER.md) before you run it.
 
 The engine (radio hook, colour decoder, display writer) and the way DJI's screen is hidden come from

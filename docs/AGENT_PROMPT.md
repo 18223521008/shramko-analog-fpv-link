@@ -4,7 +4,7 @@ You do not have to be a programmer. Copy the whole block below into your own cod
 Code or another one that can run commands on your Windows PC) and answer its questions.
 
 Read this first: it is an unofficial experiment, at your own risk, without any warranty. See
-[SAFETY.md](../SAFETY.md) and [DISCLAIMER.md](../DISCLAIMER.md). Bench only, never in flight.
+[SAFETY.md](../SAFETY.md) and [DISCLAIMER.md](../DISCLAIMER.md).
 
 ```text
 Help me install and test Shramko Analog FPV Link v0.3.1-alpha: it shows an analog 5.8 GHz FPV picture on DJI Goggles 3.
