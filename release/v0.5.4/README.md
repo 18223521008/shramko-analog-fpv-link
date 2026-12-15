@@ -27,7 +27,7 @@ of theirs, which has no backup, as `other_tinkerglass`), and `install`, `try` an
 change. `remove` (for a Temporary `end`, or a power-off) takes it off; then `install` or `try` puts this one on,
 after the power-off that a `remove` of a running Permanent needs anyway (see "Checked on real goggles").
 
-**Alpha, bench only, never to fly.** DJI Goggles 3 with firmware **01.00.1600**. Close DJI Assistant 2 first, and never
+DJI Goggles 3 with firmware **01.00.1600**. Close DJI Assistant 2 first, and never
 start this while the goggles are updating their firmware.
 
 This release puts **ANALOG** in the goggles' *Select Aircraft* list (*Status > Switch*), next to your DJI air units.

@@ -1,6 +1,6 @@
 # Shramko Analog FPV Link v0.5.4-alpha
 
-A fix of v0.5.3-alpha for DJI Goggles 3 on firmware 01.00.1600. Alpha: for the bench and for testing, never fly with it.
+A fix of v0.5.3-alpha for DJI Goggles 3 on firmware 01.00.1600.
 
 `analog-v0.5.4-alpha.zip` — sha256 `702c6aa5ff2c62fe68883eed7a6f8995dde1024484f4716cfea57c9f4ced18ab`, 1731470 bytes
 

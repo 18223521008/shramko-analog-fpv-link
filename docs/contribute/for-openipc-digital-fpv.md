@@ -5,7 +5,7 @@ Linux SoC and measure the delay from lens to eye. This project needs the same sk
 
 **What the project is.** Shramko Analog FPV Link shows ordinary analog 5.8 GHz FPV video on DJI Goggles 3 through the
 goggles' own radio. The goggles' ARM cores decode it in software, with no extra receiver module. For pilots it means
-one pair of goggles for their digital and their analog quads. It is an alpha for the bench. Where it stands:
+one pair of goggles for their digital and their analog quads. It works today in the goggles' own menu on firmware 01.00.1600. Where it stands:
 [docs/STATUS.md](../STATUS.md). What works and what was a dead end: [docs/KNOWLEDGE.md](../KNOWLEDGE.md).
 
 **What fits you here:** the radio's capture and its DMA after a bring-up, the display writer on the goggles' Linux,

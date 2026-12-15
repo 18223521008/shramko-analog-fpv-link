@@ -12,7 +12,7 @@ only — no extra receiver box. ([README](../../README.md))
 **2. Why would I want to use it?**
 
 If you fly both analog and DJI digital, the idea is that one pair of goggles shows both, with no separate analog
-receiver module. Today it is a bench-only research build (see question 7). ([README](../../README.md))
+receiver module. On DJI Goggles 3 it works today (see question 7). ([README](../../README.md))
 
 **3. How is it different from a conventional analog receiver?**
 
@@ -42,10 +42,11 @@ the project has not published a list of cameras and transmitters that work, and 
 Set the camera to NTSC for now — NTSC and PAL are the two analog
 video standards, and the current build does not show a PAL picture. ([release instructions](../../release/v0.3.1/README.md))
 
-**7. Is it ready for everyday flying?**
+**7. Can I fly with it?**
 
-No. It is a research build for the bench only, and the current prerelease says plainly: never fly with it. The
-latency is not measured and the picture can drop without warning. ([release instructions](../../release/v0.3.1/README.md))
+Yes. On firmware 01.00.1600 ANALOG sits in the goggles' own menu and shows your analog drone in colour; fly it as you
+fly any analog FPV setup, under the rules where you live. Tell us what you saw, good or bad.
+([release instructions](../../release/v0.5.4/README.md))
 
 **8. What works today?**
 
@@ -102,8 +103,9 @@ project not made or supported by DJI, and any goggles modification can affect yo
 
 **14. Is there a one-click installer, and where are the instructions?**
 
-There is no permanent install: the published version is a bench prerelease that you start and stop from a PC, and
-the [release instructions](../../release/v0.3.1/README.md) have the full steps, options and safety rules. Never run
+Yes. On firmware 01.00.1600 Shramko Goggles Link 1.7.1 or newer installs analog from its Analog panel (Try it or
+Keep it); the command-line package and its steps: [release/v0.5.4/README.md](../../release/v0.5.4/README.md). On
+01.00.1400 there is a one-click package started from a PC ([release instructions](../../release/v0.3.1/README.md)). Never run
 prebuilt binaries somebody sends you — the official release zip lists a SHA-256 hash (a unique fingerprint) for
 every file and ships the
 full source so you can rebuild them. Technical background lives in the [docs folder](../); tasks for

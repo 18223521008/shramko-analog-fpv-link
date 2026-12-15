@@ -37,8 +37,7 @@ remove.
   transmitter in your country.
 - To receive all analog channels, the start script widens the radio's 5 GHz table in memory. Switch the goggles off and
   on after a session, before you use them with a DJI drone.
-- It is for experiments and research. Do not use it to fly, and never where a lost, frozen or late picture can hurt
-  someone or damage something.
+- You fly at your own responsibility and under the drone rules where you are, as with any FPV video link.
 
 ## Your data
 

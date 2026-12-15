@@ -59,7 +59,7 @@ A real example: on 11 December I switched the goggles off in the middle of a liv
 
 - Use only what the scripts do. Never flash anything, and never change your firmware to make this run.
 - On any doubt: Ctrl-C, wait for the restore, then switch the goggles off and on.
-- Bench only. Never rely on this picture to fly.
+- You are the pilot: fly where the drone rules of your country allow, as with any analog FPV setup.
 
 ## What I cannot promise
 

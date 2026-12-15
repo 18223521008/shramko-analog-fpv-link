@@ -28,8 +28,7 @@ documents, it says "not explained in the docs".
   random. The start script just tries again (up to six times) until it gets a good one. A line
   like "arm BAD on bring-up 1 of max 6" is this, and it is normal.
 
-- **Bench / bench-only** — tested on a table, drone a few metres away, never in flight. This whole
-  release is bench-only.
+- **Bench** — a test on a table with the drone a few metres away, as opposed to a test in flight.
 
 - **Bring-up** — one attempt to load the project's code onto the goggles' radio core and wake it.
   Several bring-ups in a row are normal (see *arm lottery*).

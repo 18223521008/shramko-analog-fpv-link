@@ -21,7 +21,7 @@ under 10 ms if we can. A change that buys picture quality with latency states it
 
 **13 December: [v0.4.1-alpha](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/tag/v0.4.1-alpha)**
 ([release README](../release/v0.4/README.md)) shows a **colour** picture, started from a PC on 01.00.1400: tinkerglass's
-engine (AGPL-3.0). One drone test: sync 100 %, noise 0 %. This is the temporary mode; the permanent one (in the goggles' menu) is in progress. Latency not measured.
+engine (AGPL-3.0). One drone test: sync 100 %, noise 0 %. This is the temporary mode on 01.00.1400; since 13-14 December ANALOG is also in the goggles' own menu on 01.00.1600 (v0.5.2 to v0.5.4, tinkerglass's install).
 The paragraph and the tables below are about our own v0.1 to v0.3.1 path.
 
 [v0.3.1-alpha](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/tag/v0.3.1-alpha) (alpha, bench, [release README](../release/v0.3.1/README.md)): a picture in one eyepiece

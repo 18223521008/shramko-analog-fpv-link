@@ -9,55 +9,49 @@ goggles, with the lowest latency we can reach. It is a sibling of **[Shramko Gog
 (which already mirrors a PC/simulator into Goggles 3 over USB) and of the **[ShramkoGSFPV](https://github.com/AndriiShramko/ShramkoGSFPV)**
 FPV simulator. It is an independent, unofficial project — not made, endorsed or supported by DJI.
 
-> **Use at your own risk.** Unofficial, not made or supported by DJI, no warranty, bench only. Read
+> **Use at your own risk.** Unofficial, not made or supported by DJI, no warranty. Read
 > [SAFETY.md](SAFETY.md) and [DISCLAIMER.md](DISCLAIMER.md) before you run anything.
 
 ## Two modes
 
-- **Permanent mode, firmware 01.00.1600 ([v0.5.0-alpha](release/v0.5/README.md)).** ANALOG becomes one more aircraft
-  in the goggles' own *Select Aircraft* list and stays there after you switch them off; you switch between analog and
-  DJI digital in the goggles. It installs [tinkerglass](https://github.com/tinkerglass-org/tinkerglass) by Zuim with
-  its analog mod by MacieGx (AGPL-3.0) from a pinned, unmodified bundle, backs up the two start files first, and
-  `remove` takes it all off.
-- **Temporary mode.** For anyone who is afraid for their goggles: everything is wiped when you switch them off, and
-  nothing stays in them.
-  - Firmware 01.00.1400: from a Windows PC ([v0.4.1-alpha](https://github.com/AndriiShramko/shramko-analog-fpv-link/blob/v0.4.1-alpha/release/v0.4/README.md), a pre-release; the changed
-    launcher has not yet been run on goggles).
-  - Firmware 01.00.1600: the same ANALOG entry loaded into the goggles' memory only (`try` in
-    [v0.5.0-alpha](release/v0.5/README.md)); after a power-off nothing of it runs or starts.
+- **Permanent ("Keep it"), firmware 01.00.1600.** ANALOG becomes one more aircraft in the goggles' own *Select
+  Aircraft* list and stays there after you switch them off; *Status > Switch* swaps between ANALOG and your DJI O4 air
+  unit. It installs [tinkerglass](https://github.com/tinkerglass-org/tinkerglass) by Zuim with its analog mod by
+  MacieGx (AGPL-3.0) from a pinned bundle, backs up the two start files first, and `remove` takes it all off.
+- **Temporary ("Try it").** Everything is wiped when you switch the goggles off, and nothing stays in them.
+  - Firmware 01.00.1600: the same ANALOG entry, loaded into the goggles' memory only.
+  - Firmware 01.00.1400: a colour session started from a Windows PC.
 
 ## Download
 
 **Close DJI Assistant 2 first, and never start analog while the goggles are updating firmware.** Shramko Goggles
 Link, which these programs run, closes DJI Assistant 2 by force; that can cut an update off.
 
-**Temporary mode, colour, run from a Windows PC (v0.4.1-alpha, 13 December):**
-[analog-v0.4.1-alpha.zip](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/download/v0.4.1-alpha/analog-v0.4.1-alpha.zip)
-(alpha, bench only — sha256 `551fe24c387e4173ad63f3de1268389d364f8834438354276bab4873e75d59b2`). Steps and limits:
-[release/v0.4/README.md](https://github.com/AndriiShramko/shramko-analog-fpv-link/blob/v0.4.1-alpha/release/v0.4/README.md). You type a few commands in Git Bash and give your camera's frequency.
+**The easy way: [Shramko Goggles Link](https://github.com/AndriiShramko/shramko-goggles-link) 1.7.1 or newer.** Its
+Analog panel picks the right analog version for your goggles' firmware from the
+[signed list of versions](docs/goggles-link-contract.md) and offers *Try it: gone after power-off* (Start analog) and
+*Keep it: stays after power-off* (Install). Stop analog or Remove, in the same window, takes it off.
 
-**Testers with 01.00.1400 wanted:** a one-click package of the colour version, v0.4.2-alpha, is out as a test build.
-It has **not yet been run on goggles**: [how to test it](https://github.com/AndriiShramko/shramko-analog-fpv-link/issues/134).
-
-**Temporary mode, one click on Windows (black-and-white, v0.3.1):** [download the zip](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/download/v0.3.1-alpha-oneclick/Shramko-Analog-FPV-Link-oneclick-v0.3.1-alpha.zip)
-(alpha, bench only — sha256 `9198c795008b288470b5d296d4908bb473a560d2c83a6346d66b5bd1bd1200d9`), unzip it, double-click
-`START-HERE-WINDOWS.cmd`, answer its plain-words questions. A live run needs DJI Goggles 3 on USB; the dry run needs none.
-
-**Don't want to run a script?** Install [Shramko Goggles Link](https://github.com/AndriiShramko/shramko-goggles-link)
-and press its "Analog receiver" button: it picks the right analog version for your goggles' firmware from the
-[signed list of versions](docs/goggles-link-contract.md) and installs it from inside the app. The button ships with
-Shramko Goggles Link 1.7.1, not out yet.
-
-**Goggles on firmware 01.00.1600: analog in the goggles' own menu (v0.5.4-alpha, 14 December):**
+**Firmware 01.00.1600, analog in the goggles' own menu (v0.5.4-alpha, 14 December):**
 [analog-v0.5.4-alpha.zip](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/download/v0.5.4-alpha/analog-v0.5.4-alpha.zip)
-(alpha, bench only — sha256 `702c6aa5ff2c62fe68883eed7a6f8995dde1024484f4716cfea57c9f4ced18ab`). Both modes: `try` (gone after power-off) and `install` (stays in the goggles,
-pick ANALOG or your O4 in *Status > Switch*). `pause` gives you DJI's own screen and O4 back in seconds, `resume`
-brings ANALOG back, nothing uninstalled. New in v0.5.4: the analog channel list works while a search runs (the
-joystick moves, the selection stays after the search). Coming from v0.5.3 or older: `remove` (or `end`) first, then
-`install` (or `try`). No Git Bash needed. Steps, what it
-writes and how to undo it: [release/v0.5.4/README.md](release/v0.5.4/README.md). Shramko Goggles Link picks this version for your goggles
-from a [signed list of versions](docs/goggles-link-contract.md). Do not update your firmware for this:
-on 01.00.1400 use v0.4.1 above.
+(sha256 `702c6aa5ff2c62fe68883eed7a6f8995dde1024484f4716cfea57c9f4ced18ab`). The same version as in Shramko Goggles
+Link, as a command-line tool for Windows, no Git Bash needed: `try` (gone after power-off), `install` (stays in the
+goggles), `pause` and `resume` (DJI's own screen and O4 back in seconds, nothing uninstalled), `end`, `remove`,
+`status`. New in v0.5.4: the analog channel list works while a search runs (the joystick moves, the selection stays
+after the search). Coming from v0.5.3 or older: `remove` (or `end`) first, then `install` (or `try`). Steps, what it
+writes and how to undo it: [release/v0.5.4/README.md](release/v0.5.4/README.md).
+
+**Firmware 01.00.1400, started from a Windows PC:** colour,
+[analog-v0.4.1-alpha.zip](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/download/v0.4.1-alpha/analog-v0.4.1-alpha.zip)
+(sha256 `551fe24c387e4173ad63f3de1268389d364f8834438354276bab4873e75d59b2`), steps in
+[release/v0.4/README.md](https://github.com/AndriiShramko/shramko-analog-fpv-link/blob/v0.4.1-alpha/release/v0.4/README.md): a few commands in Git Bash and your
+camera's frequency. A one-click package of the colour version, v0.4.2-alpha, is out as a test build, not yet run on
+goggles ([how to test it](https://github.com/AndriiShramko/shramko-analog-fpv-link/issues/134)). The older one-click package is black and white:
+[v0.3.1](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/download/v0.3.1-alpha-oneclick/Shramko-Analog-FPV-Link-oneclick-v0.3.1-alpha.zip)
+(sha256 `9198c795008b288470b5d296d4908bb473a560d2c83a6346d66b5bd1bd1200d9`): unzip it and double-click
+`START-HERE-WINDOWS.cmd`.
+
+Do not update your firmware just for analog.
 
 **Mac:** the dry run works today, in Terminal: `bash analog_start.sh --dry` (no goggles needed). A live run on a Mac
 isn't supported yet — see [#29](https://github.com/AndriiShramko/shramko-analog-fpv-link/issues/29) if you'd like to help.
@@ -67,9 +61,9 @@ More detail, including what the one-click package actually does: [Try it and tes
 ## Start here, even if you can't code
 
 **[Watch it: 46 seconds](https://youtube.com/shorts/_gJpaeRv9Hs).** An ordinary analog drone, seen inside DJI
-Goggles 3. No extra receiver: the goggles' own radio picks it up. It's free and the code is open. It's also an early
-alpha for tests on the table: don't fly with it yet. The video is our earlier black-and-white version; since 13
-December there is colour when you start it from a PC.
+Goggles 3. No extra receiver: the goggles' own radio picks it up. It's free and the code is open. The video is our
+earlier black-and-white version; today the picture is in colour, and on firmware 01.00.1600 ANALOG sits in the
+goggles' own menu.
 
 It gets better because people with an AI assistant each take one small task. You don't need goggles, and you don't
 need to know how to program:
@@ -110,11 +104,12 @@ That's all. And if you'd rather:
 
 ## Where it is now
 
-> **Status, 2026-12-13: [v0.4.1-alpha](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/tag/v0.4.1-alpha) shows a drone camera's analog picture in colour inside DJI
-> Goggles 3, received by the goggles' own radio.** This is the temporary mode: started from a Windows PC, firmware 01.00.1400. In the test with a
-> drone on R1 (NTSC) the picture was clean: sync 100 %, noise 0 %. **In progress:** the permanent mode, with analog in the goggles'
-> own menu, on firmware 01.00.1600: since 13 December in [v0.5.2-alpha](release/v0.5.2/README.md) (tinkerglass's install, our
-start, backup and removal checks; it survived a power-off and on, and its channel search found a drone on R1 in 12 s). The latency is not measured, so do not fly with it.
+> **Status, 2026-12-14: [v0.5.4-alpha](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/tag/v0.5.4-alpha) puts ANALOG into the goggles' own
+> Select Aircraft menu on firmware 01.00.1600: an analog drone in colour, received by the goggles' own radio.** Try it
+> (gone after power-off) or keep it (stays after power-off), from Shramko Goggles Link 1.7.1 or the command line. The
+> channel search shows the drones on air, and since v0.5.4 the list works while it searches. Checked with a drone on
+> 14 December. On firmware 01.00.1400 the colour session from a Windows PC
+> ([v0.4.1-alpha](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/tag/v0.4.1-alpha)) stays.
 > **[Try it and test it](#try-it-and-test-it)** · What works and what does not:
 > **[docs/KNOWLEDGE.md](docs/KNOWLEDGE.md)** · The running log: [docs/STATUS.md](docs/STATUS.md).
 >
@@ -181,10 +176,10 @@ brick your goggles, and what I cannot promise: [SAFETY.md](SAFETY.md).
 Full list with numbers and dead ends: **[docs/KNOWLEDGE.md](docs/KNOWLEDGE.md)**.
 
 **Works today**
-- **Colour** ([v0.4.1-alpha](https://github.com/AndriiShramko/shramko-analog-fpv-link/blob/v0.4.1-alpha/release/v0.4/README.md), bench only, started from a PC): tinkerglass's radio hook, colour
+- **Colour** ([v0.4.1-alpha](https://github.com/AndriiShramko/shramko-analog-fpv-link/blob/v0.4.1-alpha/release/v0.4/README.md), started from a PC): tinkerglass's radio hook, colour
   decoder and display writer, built from source for 01.00.1400. One drone test on 13 December: sync 100 %, noise 0 %,
   60 fields per second. The points below are about our own v0.2 to v0.3.1 path.
-- **A live picture without the rolling wave** ([v0.3.1-alpha](release/v0.3.1/README.md), bench only): a drone's
+- **A live picture without the rolling wave** ([v0.3.1-alpha](release/v0.3.1/README.md)): a drone's
   analog video goes through our streaming path (radio-core hook, FM phase stream, streaming NTSC decoder, our display
   writer) to one eyepiece, the right one as worn. Live with the drone on 11 December: about 8970 video lines per
   second, no foreign samples in any second, a clean restore ([journal](docs/journal/2026-12-11-goggles3-clean-picture.md#v030-alpha-live-with-the-drone)).
@@ -286,7 +281,7 @@ contributor. Day-to-day work happens on the branch
   goggles at all: analog into the existing Goggles Link bridge through a small USB receiver.
 
 This is not a jailbreak kit: every change we make on the goggles is volatile or has a tested undo. If you came here
-for a one-click install: Windows has a [double-click package](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/tag/v0.3.1-alpha-oneclick) now, but it is still an alpha for the bench. If you came here to build good, honest, open FPV software and to find
+for a one-click install: on firmware 01.00.1600 Shramko Goggles Link installs analog from its Analog panel, and on 01.00.1400 there is a [double-click package](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/tag/v0.3.1-alpha-oneclick). If you came here to build good, honest, open FPV software and to find
 out together how low the latency can go without breaking anyone's goggles, welcome.
 
 ## Why this was hard (one paragraph)
