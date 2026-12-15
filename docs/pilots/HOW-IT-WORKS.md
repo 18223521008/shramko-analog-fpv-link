@@ -1,10 +1,10 @@
 # How it works: from the drone's camera to the goggles' screen
 
 A picture of each mode, for pilots. There are two ways to see an analog drone in DJI Goggles 3. Which one you
-use depends on your goggles' firmware. Both are alpha versions for the bench: **don't fly with them**. Every box
-and arrow below comes from a page in this repository, linked under each diagram.
+use depends on your goggles' firmware. Every box and arrow below comes from a page in this repository, linked under
+each diagram.
 
-## Temporary mode on firmware 01.00.1400: started from a Windows PC
+## Temporary mode ("Try it") on firmware 01.00.1400: started from a Windows PC
 
 ```mermaid
 flowchart LR
@@ -47,7 +47,7 @@ flowchart LR
 [release README of v0.4.1-alpha](https://github.com/AndriiShramko/shramko-analog-fpv-link/blob/v0.4.1-alpha/release/v0.4/README.md) ·
 [docs/ARCHITECTURE.md (the signal: 5.8 GHz FM video, NTSC)](../ARCHITECTURE.md)
 
-## Permanent mode on firmware 01.00.1600: ANALOG in the goggles' own menu
+## Permanent mode ("Keep it") on firmware 01.00.1600: ANALOG in the goggles' own menu
 
 ```mermaid
 flowchart LR
@@ -79,9 +79,9 @@ flowchart LR
   (*Status > Switch*). Pick ANALOG and the band and channel of your camera.
 - To go back to DJI digital, pick your O4 in the same list.
 - The install stays after power-off; `remove` takes it all off.
-- If you'd rather nothing stays, there is a temporary mode on 01.00.1600 too: `try` puts the same ANALOG entry in
-  the goggles' memory only, until you switch them off. `try` is run from the PC, and after a power-off nothing of
-  it runs or starts, so you run `try` from the PC again after each power-on.
+- If you'd rather nothing stays, there is the Temporary mode ("Try it") on 01.00.1600 too: `try` puts the same
+  ANALOG entry in the goggles' memory only, until you switch them off. `try` is run from the PC, and after a
+  power-off nothing of it runs or starts, so you run `try` from the PC again after each power-on.
 - It runs on 01.00.1600. Do not update your firmware for this: on 01.00.1400 use the mode above.
 
 **Where this comes from:**
@@ -90,7 +90,7 @@ flowchart LR
 [README: Start here](../../README.md#start-here-even-if-you-cant-code) ·
 [README: The short, honest version](../../README.md#the-short-honest-version) ·
 [release README of v0.5.0-alpha](../../release/v0.5/README.md) ·
-[release README of v0.5.2-alpha](../../release/v0.5.2/README.md) ·
+[release README of v0.5.4-alpha](../../release/v0.5.4/README.md) ·
 [docs/ARCHITECTURE.md (the signal: 5.8 GHz FM video, NTSC)](../ARCHITECTURE.md)
 
 ## What is the same in both modes
@@ -98,7 +98,6 @@ flowchart LR
 - The goggles' own radio picks up the analog drone. There is no extra receiver.
 - The engine comes from tinkerglass by Zuim.
 - Close DJI Assistant 2 first, and never start analog while the goggles are updating firmware.
-- Both are alpha, for the bench only.
 
 **Where this comes from:**
 [README: Download](../../README.md#download) ·
