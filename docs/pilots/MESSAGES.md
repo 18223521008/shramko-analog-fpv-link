@@ -5,7 +5,7 @@ package you ran:
 
 | You ran | Goggles firmware | Section |
 |---|---|---|
-| `analog_menu.ps1`, `analog_cli.py` or `analog_menu.sh` (the menu package: `try`, `install`, `pause`, `resume`, `remove`, ...) | 01.00.1600 | [The menu package (v0.5.2)](#the-menu-package-v052-firmware-01001600) |
+| `analog_menu.ps1`, `analog_cli.py` or `analog_menu.sh` (the menu package: `try`, `install`, `pause`, `resume`, `remove`, ...) | 01.00.1600 | [The menu package (v0.5.4)](#the-menu-package-v054-firmware-01001600) |
 | `START-HERE-WINDOWS.cmd` (the one-click package) | 01.00.1400 | [The one-click package (v0.4.2)](#the-one-click-package-v042-firmware-01001400) |
 | `analog_start.sh` / `analog_stop.sh` | 01.00.1400 | [The start script (v0.3.1)](#the-start-script-v031-analog_startsh) |
 
@@ -15,10 +15,11 @@ is in brackets.
 
 ---
 
-## The menu package (v0.5.2, firmware 01.00.1600)
+## The menu package (v0.5.4, firmware 01.00.1600)
 
-These are the lines of [release/v0.5.2](../../release/v0.5.2/README.md). There are three ways to run it, and they
-print a little differently:
+These are the lines of [release/v0.5.4](../../release/v0.5.4/README.md), the version the README recommends for
+01.00.1600 (Shramko Goggles Link 1.7.1 or newer runs the same version from its Analog panel). v0.5.2 and v0.5.3 print
+the same lines, with their own version number. There are three ways to run it, and they print a little differently:
 
 - **`analog_menu.ps1`** (Windows): it gets adb and Python once, then runs `analog_cli.py`. You see its own few lines
   and then everything `analog_cli.py` prints.
@@ -55,7 +56,7 @@ names.
 
 - `Downloading once: <what> from <address>` (`analog_menu.ps1`): the first time on this PC it downloads adb (from
   Google) or Python (from python.org) and checks it against the SHA-256 in `tools.json`. Wait; later runs skip this.
-- `Shramko Analog FPV Link v0.5.2-alpha: <command> (run folder <folder>)` (`analog_cli.py`, `analog_menu.sh`): the
+- `Shramko Analog FPV Link v0.5.4-alpha: <command> (run folder <folder>)` (`analog_cli.py`, `analog_menu.sh`): the
   run has started; its log goes to `<folder>`.
 - `Shramko Goggles Link: turning on service mode until the goggles are switched off (up to 10 min)`
   (`analog_cli.py`), or `Shramko Goggles Link: turning on service mode, until the goggles are switched off (up to 10
@@ -93,6 +94,12 @@ names.
 - `DONE: ANALOG is installed: it is in Select Aircraft after every power-on. tinkerglass' own USB mode is off.`
   (`analog_cli.py`) **Do:** pick *ANALOG* in *Status > Switch*. From now on it is there after every power-on, with no
   PC.
+
+**In the goggles' analog menu** (both modes; the analog mod's `channels` program on the goggles, changed in v0.5.4):
+
+- `Searching: OK works when it ends`: you pressed OK while a channel search runs (quick bar > Search; it takes about
+  13 s). The joystick already moves over the list. **Do:** wait for the search to end, then press OK. After the
+  search the selection stays on the same channel when the new list has it, otherwise on the All channels row.
 
 **`end` and `remove`**, from `analog_menu.py` unless marked:
 
@@ -252,7 +259,9 @@ come after SELinux was already set to permissive; that stays until the goggles a
   for this.
 - `the tinkerglass bundle is not the pinned one (SHA-256 differs); nothing was changed`, `the tinkerglass bundle
   failed its check (<reason>); nothing was changed`, `the tinkerglass bundle cannot be read (<reason>)`: the
-  tinkerglass zip in `menu/` is damaged. **Do:** download the release again.
+  tinkerglass zip in `menu/` is damaged. **Do:** download the release again. (In v0.5.2 only, Shramko Goggles Link's
+  Clean up and Remove could also stop with `the tinkerglass bundle cannot be read` after a Temporary and a power-off;
+  v0.5.3 fixed that.)
 - `<what> (<folder>): Remove takes it off with its settings, then Install puts ours on; nothing was changed`
   (`install`, `try`, `resume`): the tinkerglass on the goggles is not this package's. `<what>` is one of:
   - `a tinkerglass this package did not install is on these goggles`
@@ -260,7 +269,9 @@ come after SELinux was already set to permissive; that stays until the goggles a
   - `an earlier version of this package installed tinkerglass on these goggles`
   - `this package's tinkerglass is on these goggles, but without our backup of the start files`
 
-  **Do:** `remove`, then `install`. `remove` also deletes that tinkerglass' own settings.
+  **Do:** `remove`, then `install`. `remove` also deletes that tinkerglass' own settings. Coming from v0.5.3 or older,
+  v0.5.4 sees the earlier tinkerglass this way (its bundle has one file changed): `remove` (or `end`) first, then
+  `install` (or `try`).
 - `tinkerglass is already on these goggles (<state>): End or Remove it first; nothing was changed` (`install`):
   **Do:** `end` a Temporary, `remove` a Permanent, then `install`.
 - `an earlier tinkerglass left <what> on these goggles: Remove clears it; nothing was changed` (`install`; it may
@@ -450,7 +461,7 @@ the first window.
   firmware update.`
 - `The goggles have a firmware this package does not work with. Only DJI Goggles 3 with firmware 01.00.1400 is
   supported.` and `Please do not update the goggles to try this.` On 01.00.1600 use
-  [the menu package](#the-menu-package-v052-firmware-01001600).
+  [the menu package](#the-menu-package-v054-firmware-01001600).
 - `The device on USB is not a DJI Goggles 3. This package works with Goggles 3 only. Nothing was changed.`
 - `More than one device answers on USB (a phone?). Unplug everything except the goggles and start again.`
 - `The goggles did not show up after Shramko Goggles Link ran. Switch the goggles off and on, wait for the DJI
