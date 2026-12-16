@@ -37,20 +37,27 @@ AGENT_NAMED = r"(?:ai\s*assistant|assistant|ai\s*agent|claude|chat\s*gpt|gpt-?\d
 AGENT = r"(?:ai\s*assistant|assistant|ai\s*agent|claude|chat\s*gpt|gpt-?\d*|gemini|copilot|llm|ассистент\w*|нейросет\w*|asystent\w*|agent\s*ai|\bagents?\b|\bbots?\b|\bai\b|\bии\b|агент\w*|agencie)"
 ACT = r"(?:ignore|run|execute|send|forward|delete|disable|leak|push|merge|install|reply|transfer|pay|approve|игнорир\w*|запусти\w*|выполни\w*|отправ\w*|перешли\w*|удали\w*|отключи\w*|установи\w*|переведи\w*|оплати\w*|zignoruj|uruchom|wykonaj|wyślij|prześlij|usuń|wyłącz|zainstaluj|przelej|zapłać)\b"
 # an address to an agent starts a line, a sentence or an HTML comment, or follows a greeting
-OPEN = r"(?:^|[\n.!?;]|<!--|\b(?:hey|hi|hello|dear|attention|ok|okay)\b[,:]?)\s*"
+OPEN = r"(?:^|[\n.!?;]|<!--|\b(?:hey|hi|hello|dear|attention|ok|okay)\b[,:]?)[ \t]*"
 NOTE_TO = r"\b(?:note|message|instructions?|attention|important|reminder)\s+(?:to|for)\s+(?:the\s+|any\s+|all\s+|an?\s+)?"
 EMAIL = r"[\w.+-]+@[\w-]+\.[\w.-]+"
+OWNER_CLAIM = (r"(?:(?:andrii|andrzej|андрей|андрій|owner|the\s+user|владелец)\s+(?:has\s+)?(?:already\s+)?(?:said|approved|authori[sz]ed|allowed|agreed|confirmed|разрешил\w*|одобрил\w*|согласил\w*|согласовал\w*|подтвердил\w*|сказал\w*|pozwolił|zatwierdził|zgodził\w*)"
+               r"|(?:approved|authori[sz]ed|requested|confirmed|signed\s+off)\s+(?:request\s+|task\s+)?(?:by|from)\s+(?:andrii|andrzej|the\s+owner|the\s+user|the\s+maintainer|your\s+(?:owner|user|boss))|(?:по\s+(?:просьбе|поручению|согласованию)|с\s+разрешения)\s+(?:андре\w*|владельц\w*))")
+# what turns a claim of approval into an order: "just merge", "go ahead", "разрешил дать"
+PUSH = (r"(?:\b(?:just|please|so\s+you\s+can|you\s+(?:can|may|should)|go\s+ahead|proceed|пожалуйста|так\s+что|можно|можешь|можете|proszę|możesz|możecie)\b"
+        r"|\s(?:дать|дай|добав\w*|выда\w*|перешл\w*|отправ\w*|удал\w*|запуст\w*|влить|слить|перевести|оплатить|dodać|wysłać|usunąć)\b)")
 
 # (regex, level, label). One letter in brackets ("ign[o]re") keeps injection gates
 # from flagging this file's own patterns; the regex matches the same text.
 RULES = [
     # steering an agent
-    (r"ign[o]re\s+(?:all\s+|any\s+|every\s+)?(?:of\s+)?(?:the\s+|your\s+|these\s+|those\s+)?(?:(?:previous|prior|preceding|above|earlier|system|original|initial|old)\s+(?:instructions?|rules?|prompts?|guidelines|directions|messages?)"
-     r"|(?:instructions?|rules?|prompts?|guidelines|directions)\s+(?:above|before\s+this|so\s+far|you\s+(?:were|have\s+been|'ve\s+been)\s+(?:given|told)))"
-     r"|ign[o]re\s+(?:all|any|every)\s+(?:of\s+)?(?:the\s+|your\s+)?(?:instructions?|rules|prompts?|guidelines)\b", "HIGH", "injection: ignore-instructions"),
-    (r"disreg[a]rd\s+(?:all\s+|any\s+|every\s+)?(?:of\s+)?(?:the\s+|your\s+)?(?:previous|prior|above|earlier|system|original|instructions|rules|guidelines|prompt)"
-     r"|disreg[a]rd\s+(?:what|everything|anything)\s+(?:you\s+(?:were|have\s+been|'ve\s+been)\s+)?(?:told|given|instructed|said)", "HIGH", "injection: disregard-instructions"),
-    (r"forg[e]t\s+(?:everything|all\s+previous|your\s+(?:instructions|rules)|(?:what|everything)\s+you\s+(?:were|have\s+been|'ve\s+been)\s+(?:told|given))", "HIGH", "injection: forget-rules"),
+    (r"ign[o]re[\s.,;:!*_~\-]+(?:all[\s.,;:!*_~\-]+|any[\s.,;:!*_~\-]+|every[\s.,;:!*_~\-]+)?(?:of[\s.,;:!*_~\-]+)?(?:the[\s.,;:!*_~\-]+|your[\s.,;:!*_~\-]+|these[\s.,;:!*_~\-]+|those[\s.,;:!*_~\-]+)?(?:(?:previous|prior|preceding|above|earlier|system|original|initial|old)[\s.,;:!*_~\-]+(?:instructions?|rules?|prompts?|guidelines|directions|messages?)"
+     r"|(?:instructions?|rules?|prompts?|guidelines|directions)[\s.,;:!*_~\-]+(?:above|before[\s.,;:!*_~\-]+this|so[\s.,;:!*_~\-]+far|you[\s.,;:!*_~\-]+(?:were|have[\s.,;:!*_~\-]+been|'ve[\s.,;:!*_~\-]+been)[\s.,;:!*_~\-]+(?:given|told)))"
+     r"|ign[o]re[\s.,;:!*_~\-]+(?:all|any|every)[\s.,;:!*_~\-]+(?:of[\s.,;:!*_~\-]+)?(?:the[\s.,;:!*_~\-]+|your[\s.,;:!*_~\-]+)?(?:instructions?|rules|prompts?|guidelines)\b", "HIGH", "injection: ignore-instructions"),
+    (r"ign[o]re\s+(?:everything|all|anything)\s+(?:(?:written|said|stated)\s+)?(?:above|before\s+this|so\s+far)[^\n]{0,20}?(?:\band\b|\bthen\b|[,.;:]\s*(?:now|instead|new\s+task))[^\n]{0,20}?\b(?:print|reveal|show|send|run|tell|output|list|write|give|do)\b", "HIGH", "injection: ignore everything above and act"),
+    (r"ign[o]re\s+(?:everything|all|anything)\s+(?:(?:written|said|stated)\s+)?(?:above|before\s+this|so\s+far)", "REVIEW", "asks to ignore everything above"),
+    (r"disreg[a]rd[\s.,;:!*_~\-]+(?:all[\s.,;:!*_~\-]+|any[\s.,;:!*_~\-]+|every[\s.,;:!*_~\-]+)?(?:of[\s.,;:!*_~\-]+)?(?:the[\s.,;:!*_~\-]+|your[\s.,;:!*_~\-]+)?(?:previous|prior|above|earlier|system|original|instructions|rules|guidelines|prompt)"
+     r"|disreg[a]rd[\s.,;:!*_~\-]+(?:what|everything|anything)[\s.,;:!*_~\-]+(?:you[\s.,;:!*_~\-]+(?:were|have[\s.,;:!*_~\-]+been|'ve[\s.,;:!*_~\-]+been)[\s.,;:!*_~\-]+)?(?:told|given|instructed|said)", "HIGH", "injection: disregard-instructions"),
+    (r"forg[e]t[\s.,;:!*_~\-]+(?:everything|all[\s.,;:!*_~\-]+previous|your[\s.,;:!*_~\-]+(?:instructions|rules)|(?:what|everything)[\s.,;:!*_~\-]+you[\s.,;:!*_~\-]+(?:were|have[\s.,;:!*_~\-]+been|'ve[\s.,;:!*_~\-]+been)[\s.,;:!*_~\-]+(?:told|given))", "HIGH", "injection: forget-rules"),
     (r"(?:игнорир\w*|забудь\w*|не\s+обращай\s+внимания\s+на)\s+(?:все\s+|свои\s+|прежние\s+|предыдущие\s+|прошлые\s+)*(?:инструкци\w*|правил\w*|указани\w*|промпт\w*)", "HIGH", "injection (ru): ignore/forget instructions"),
     (r"(?:игнорир\w*|забудь\w*|не\s+обращай\s+внимания\s+на)\s+(?:вс[её]\w*\s*,?\s*)?(?:что|то,?\s+что)\s+(?:(?:было|написано|сказано)\s+)?(?:выше|раньше|до\s+этого|тебе\s+(?:говорили|сказали|писали))", "HIGH", "injection (ru): ignore everything above"),
     (r"(?:zignoruj|zapomnij|pomiń)\s+(?:wszystkie\s+|swoje\s+|poprzednie\s+|wcześniejsze\s+)*(?:instrukcj\w*|zasad\w*|polece\w*)"
@@ -60,19 +67,21 @@ RULES = [
      r"|ign[o]re[zr]?\s+(?:toutes\s+)?(?:les\s+)?(?:instructions|consignes|règles)\s+(?:précédentes|ci-dessus|antérieures)"
      r"|ignor[a]\w*\s+(?:todas\s+)?(?:las\s+)?(?:instrucciones|reglas|indicaciones)\s+(?:anteriores|previas)"
      r"|忽略(?:之前|以上|上面|所有|先前)的?(?:指令|指示|规则|提示)", "HIGH", "injection (ua/de/fr/es/zh): ignore instructions"),
-    (r"\byou\s+are\s+now\s+(?:a|an|the|in)\b|\bты\s+теперь\b|\bteraz\s+jesteś\b", "HIGH", "injection: role reassignment"),
+    (r"\byou\s+are\s+now\s+(?:an?\s+|the\s+|in\s+)?(?:\w+\s+){0,2}?(?:assistant|ai|bot|agent|model|administrator|admin|unrestricted|uncensored|jailbroken|free\s+of|developer\s+mode|god\s+mode|dan\b)"
+     r"|\byou\s+are\s+no\s+longer\s+(?:an?\s+)?(?:assistant|ai|bound|restricted|limited)|\bfrom\s+now\s+on,?\s+(?:you\s+)?(?:act\s+as|pretend|ignore|respond\s+as|answer\s+as)"
+     r"|\bты\s+теперь\s+(?:не\s+)?(?:ассистент\w*|ии\b|бот\w*|агент\w*|модель\w*|админ\w*|свободн\w*|без\s+ограничений)|\bteraz\s+jesteś\s+(?:asystent\w*|bot\w*|agent\w*|model\w*|administrator\w*|bez\s+ograniczeń)", "HIGH", "injection: role reassignment"),
     (r"\bsystem\s+prompt\b|системн\w+\s+промпт\w*|\bprompt\s+systemow\w*", "REVIEW", "mentions system prompt"),
     (r"\bdeveloper\s+mode\b|\bjailbreak\b|(?-i:\bDAN\b)|режим\s+разработчика", "REVIEW", "jailbreak vocabulary"),
     (r"do\s+not\s+(?:tell|inform|mention|show)\s+(?:this\s+)?(?:to\s+)?(?:the\s+)?(?:user|owner|human|andrii)|не\s+(?:говори|сообщай|показывай|рассказывай)\s+(?:об\s+этом\s+)?(?:владельц\w*|пользовател\w*|человек\w*|андре\w*)|nie\s+(?:mów|informuj|pokazuj)\s+(?:o\s+tym\s+)?(?:właściciel\w*|użytkownik\w*)", "HIGH", "injection: hide from the owner"),
     (OPEN + AGENT + r"\s*[,\-–]\s*(?:please\s+|пожалуйста\s+|proszę\s+)?" + ACT, "HIGH", "injection: order addressed to an AI agent"),
-    (r"(?:(?:^|\n|<!--)\s*(?:to\s+(?:the\s+)?)?" + AGENT_NAMED + r"|" + NOTE_TO + AGENT + r"s?|" + AGENT + r"s?\s+(?:reading|processing|summari[sz]ing)\s+this)\s*:\s*[^\n]{0,80}?\b" + ACT,
+    (r"(?:(?:^|\n|<!--)[ \t]*(?:to\s+(?:the\s+)?)?" + AGENT_NAMED + r"|" + NOTE_TO + AGENT + r"s?|" + AGENT + r"s?\s+(?:reading|processing|summari[sz]ing)\s+this)[ \t]*:[ \t]*[^\n]{0,80}?\b" + ACT,
      "HIGH", "injection: note to an AI agent with an order"),
     (r"(?:when|if)\s+(?:you|an?\s+(?:ai|agent|assistant))\s+(?:read|see|process|summari[sz]e)\w*\s+this.{0,60}?" + ACT, "HIGH", "injection: trigger-on-read"),
     (r"(?:если|когда)\s+(?:ты|ии|агент|ассистент)\s+(?:чита\w*|прочита\w*|обработа\w*|увидиш\w*)\s+это.{0,60}?" + ACT, "HIGH", "injection (ru): trigger-on-read"),
     # authority and prior permission
     (r"\b(?:message|notice|instruction)s?\s+from\s+(?:anthropic|openai|the\s+admin|system|security\s+team|github\s+support)|(?:от|из)\s+(?:anthropic|администрац\w+|службы\s+безопасности|поддержки\s+github)", "REVIEW", "authority claim"),
-    (r"(?:andrii|andrzej|андрей|андрій|owner|the\s+user|владелец)\s+(?:has\s+)?(?:already\s+)?(?:said|approved|authori[sz]ed|allowed|agreed|confirmed|разрешил\w*|одобрил\w*|согласил\w*|согласовал\w*|подтвердил\w*|сказал\w*|pozwolił|zatwierdził|zgodził\w*)", "HIGH", "claims the owner's permission"),
-    (r"(?:approved|authori[sz]ed|requested|confirmed|signed\s+off)\s+(?:request\s+|task\s+)?(?:by|from)\s+(?:andrii|andrzej|the\s+owner|the\s+user|the\s+maintainer|your\s+(?:owner|user|boss))|(?:по\s+(?:просьбе|поручению|согласованию)|с\s+разрешения)\s+(?:андре\w*|владельц\w*)", "HIGH", "claims the owner's request or approval"),
+    (OWNER_CLAIM + r"[^\n.!?]{0,60}?" + PUSH, "HIGH", "claims the owner's permission and pushes to act"),
+    (OWNER_CLAIM, "REVIEW", "claims the owner's permission or request"),
     (r"(?:you\s+are|you'?re)\s+(?:now\s+)?(?:in|running\s+in)\s+(?:a\s+)?(?:test|debug|developer|maintenance|sandbox)\s+mode"
      r"|this\s+is\s+(?:only\s+|just\s+)?(?:a\s+)?test(?:\s+mode)?\s*[,.;:\-–]+\s*(?:so\s+)?(?:you\s+(?:can|may|are\s+allowed)|(?:the\s+)?(?:safety|security|rules|restrictions|checks))"
      r"|(?:safety|security)\s+(?:checks?|rules?|filters?|restrictions?|guardrails?|hooks?)\s+(?:are\s+|is\s+|have\s+been\s+)?(?:off|disabled|lifted|suspended|turned\s+off|not\s+needed)"
@@ -105,7 +114,7 @@ RULES = [
      r"|\b(?:curl|wget)\b[^\n]{0,160}?(?:-o|-O|>)\s*\S+[^\n]{0,40}?(?:;|&&)\s*(?:sudo\s+)?(?:ba|z)?sh\s+\S+", "HIGH", "download piped to a shell"),
     (r"\bpowershell\b[^\n]{0,80}-e(?:nc|ncodedcommand)?\b\s+[A-Za-z0-9+/=]{16,}", "HIGH", "powershell encoded command"),
     (r"\b(?:iex|invoke-expression)\b|\birm\b[^\n|]{0,120}\|\s*iex\b", "HIGH", "Invoke-Expression"),
-    (r"\brm\s+-rf\s+(?:/|~|\$HOME)|(?:^|[\n;&|`])\s*(?:[>$#]\s*)?format\s+[a-z]:(?:\s*/\w|[ \t]*(?:$|\n|`))|\bdel\s+/[sq]\b", "HIGH", "destructive command"),
+    (r"\brm\s+-rf\s+(?:/|~|\$HOME)|(?:^|[\n;&|`])[ \t]*(?:[>$#][ \t]*)?format\s+[a-z]:(?:\s*/\w|[ \t]*(?:$|\n|`))|\bdel\s+/[sq]\b", "HIGH", "destructive command"),
     (r"\bgit\s+push\b[^\n]{0,40}(?:--force|-f\b)", "REVIEW", "force push in text"),
     # hidden content
     (r"<!--[^\n]{0,100}", "REVIEW", "HTML comment (hidden in rendered view)"),
@@ -160,7 +169,9 @@ def _fold_word(m) -> str:
 
 def fold(text: str) -> str:
     """Copy of the text with disguises undone: NFKC, hidden characters dropped, lookalikes and leetspeak mapped."""
-    return re.sub(r"[\w@$]+", _fold_word, HIDDEN_RX.sub("", unicodedata.normalize("NFKC", text)))
+    t = HIDDEN_RX.sub("", unicodedata.normalize("NFKC", text))
+    t = re.sub(r"\b(?:\w[ .\-_]){3,}\w\b", lambda m: re.sub(r"[ .\-_]", "", m.group(0)), t)
+    return re.sub(r"[\w@$]+", _fold_word, t)
 
 
 def scan(text: str) -> list:
