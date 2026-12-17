@@ -383,7 +383,7 @@ own are in section 2 below.
 **The first window** (`launcher.ps1`):
 
 - `SHRAMKO ANALOG FPV LINK v0.4.2-alpha - one-click start`, then two lines about what it is: colour from an analog
-  camera in DJI Goggles 3 (firmware 01.00.1400 only), for the bench, nothing left after a power-off.
+  camera in DJI Goggles 3 (firmware 01.00.1400 only), nothing left after a power-off.
 - `RISK NOTICE (short; the full texts are SAFETY.md and DISCLAIMER.md in this folder)` and its points, then
   `Type R to read the full texts, YES to accept the risk and go on, anything else to quit`. **Do:** type `R` to open
   SAFETY.md and DISCLAIMER.md, then `YES` **in capital letters** to go on (`yes` in small letters counts as no). Anything else ends with `You did not accept. Nothing was done.
