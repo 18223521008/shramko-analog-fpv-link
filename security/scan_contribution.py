@@ -175,9 +175,14 @@ class Finding:
     excerpt: str
 
 
-def classify(path: str) -> str:
+def classify(path: str, text: str | None = None) -> str:
+    """code / doc / other. A known code extension wins; otherwise a file whose first line is a
+    shebang (#!/bin/sh, #!/usr/bin/env bash, #!/usr/bin/python3, ...) is an executable script and
+    is code too, whatever its name: an extensionless root script must not pass as prose."""
     ext = os.path.splitext(path)[1].lower()
     if ext in CODE_EXT:
+        return "code"
+    if text is not None and text.lstrip("﻿").startswith("#!"):
         return "code"
     if ext in DOC_EXT:
         return "doc"
@@ -237,7 +242,7 @@ def scan_file(path: str, hashed_binaries: set) -> list:
     if text is None:
         return findings
 
-    kind = classify(rel)
+    kind = classify(rel, text)
 
     for lineno, line in enumerate(text.splitlines(), 1):
         for ch, desc in INVISIBLE.items():
@@ -296,16 +301,37 @@ def collect_hashed_binaries(root: str) -> set:
     return names
 
 
-def git_changed_files(base: str) -> list:
+def _git(root: str, *args: str) -> str:
+    # Always `git -C <root>`: the file list must come from the repository being scanned,
+    # never from whatever checkout the scanner happens to be started in.
+    return subprocess.run(["git", "-C", root, *args], capture_output=True, text=True, check=True).stdout
+
+
+def default_base(root: str) -> tuple:
+    """(base, how) when --base is not given: the merge-base of HEAD with origin/main, or with
+    main when origin/main is absent, so EVERY commit of a multi-commit PR is scanned. HEAD~1 only
+    as the last resort (no main branch at all), and then it says so."""
+    for ref in ("origin/main", "main"):
+        try:
+            _git(root, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}")
+            mb = _git(root, "merge-base", ref, "HEAD").strip()
+        except (subprocess.CalledProcessError, OSError):
+            continue
+        if mb:
+            return mb, f"merge-base of {ref} and HEAD ({mb[:12]})"
+    return "HEAD~1", "HEAD~1 (no origin/main or main found: only the last commit is scanned)"
+
+
+def git_changed_files(root: str, base: str):
+    """Files added/changed in base...HEAD of the repository at root; None when git fails
+    (the caller fails closed: a diff that cannot be listed is not a clean scan)."""
     try:
-        rng = f"{base}...HEAD" if base else "HEAD~1...HEAD"
-        out = subprocess.run(
-            ["git", "diff", "--name-only", "--diff-filter=ACMR", rng],
-            capture_output=True, text=True, check=True,
-        ).stdout
-        return [f.strip() for f in out.splitlines() if f.strip()]
-    except (subprocess.CalledProcessError, FileNotFoundError):
-        return []
+        out = _git(root, "diff", "--name-only", "--diff-filter=ACMR", f"{base}...HEAD")
+    except (subprocess.CalledProcessError, OSError) as exc:
+        err = getattr(exc, "stderr", "") or str(exc)
+        print(f"ERROR: cannot list changed files in {root} for {base}...HEAD: {err.strip()}", file=sys.stderr)
+        return None
+    return [f.strip() for f in out.splitlines() if f.strip()]
 
 
 def walk_all(root: str) -> list:
@@ -322,9 +348,11 @@ def walk_all(root: str) -> list:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="Quarantine scanner for contributions (Stage 0).")
-    ap.add_argument("--base", default="", help="git ref to diff against (PR base). Omit with --all.")
+    ap.add_argument("--base", default="", help="git ref to diff against (PR base). Default: the merge-base "
+                    "of HEAD with origin/main (or main), so all commits of the branch are scanned.")
     ap.add_argument("--all", action="store_true", help="scan the whole working tree instead of a diff.")
-    ap.add_argument("--root", default=".", help="repository root (default: current dir).")
+    ap.add_argument("--root", default=".", help="repository root to scan; every git call runs in it "
+                    "(git -C <root>), wherever the scanner is started (default: current dir).")
     ap.add_argument("--format", choices=["text", "json", "github"], default="text")
     ap.add_argument("--report", default="", help="write a markdown report to this path.")
     args = ap.parse_args()
@@ -332,10 +360,19 @@ def main() -> int:
     root = os.path.abspath(args.root)
     hashed = collect_hashed_binaries(root)
 
+    base_note = ""
     if args.all:
         targets = walk_all(root)
     else:
-        changed = git_changed_files(args.base)
+        if args.base:
+            base, how = args.base, f"{args.base} (given with --base)"
+        else:
+            base, how = default_base(root)
+        base_note = f"scan base: {how}; repository: {root}"
+        print(base_note, file=sys.stderr)  # stderr: keeps --format json output parseable
+        changed = git_changed_files(root, base)
+        if changed is None:
+            return 2
         # Only the top-level security/ folder (the scanner and its patterns) is skipped. A folder named
         # security deeper in the tree, or work/, dist/ and the like, is scanned: if it is in the diff it is in the repo.
         targets = [os.path.join(root, f) for f in changed
@@ -374,7 +411,10 @@ def main() -> int:
     if args.report:
         lines = ["# Quarantine scan report", "",
                  f"- BLOCK: **{n_block}**", f"- REVIEW: **{n_review}**",
-                 f"- files scanned: {len(targets)}", ""]
+                 f"- files scanned: {len(targets)}"]
+        if base_note:
+            lines.append(f"- {base_note}")
+        lines.append("")
         if not findings:
             lines.append("No findings. (Stage 0 only; a security agent and a code-review agent still review the change — see SECURITY-REVIEW.md.)")
         else:
