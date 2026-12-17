@@ -45,6 +45,7 @@ flowchart LR
 [README: Download](../../README.md#download) ·
 [README: The short, honest version](../../README.md#the-short-honest-version) ·
 [release README of v0.4.1-alpha](https://github.com/AndriiShramko/shramko-analog-fpv-link/blob/v0.4.1-alpha/release/v0.4/README.md) ·
+[docs/STATUS.md (the v0.4.1 launcher change has not yet been run on goggles)](../STATUS.md) ·
 [docs/ARCHITECTURE.md (the signal: 5.8 GHz FM video, NTSC)](../ARCHITECTURE.md)
 
 ## Permanent mode ("Keep it") on firmware 01.00.1600: ANALOG in the goggles' own menu
