@@ -99,7 +99,7 @@ fly any analog FPV setup, under the rules where you live. Tell us what you saw, 
 - **Firmware 01.00.1400, v0.4.1-alpha (temporary, from a PC):** a colour picture. On 13 December, with one drone with
   an NTSC camera on R1 (5658 MHz), the picture was clean: sync 100 %, noise 0 %. After each run DJI's radio and stock
   screen came back. That is one drone, one channel, one pair of goggles, on a table. v0.4.1 is a pre-release; the
-  README notes that its changed launcher has not yet been run on goggles.
+  [status log](../STATUS.md) notes that its changed launcher has not yet been run on goggles.
 - **Firmware 01.00.1600, v0.5.4-alpha (both modes):** ANALOG is in the goggles' own *Select Aircraft* menu: an
   analog drone in colour, received by the goggles' own radio. The README's status of 14 December says it was checked
   with a drone that day. The release page's checks were made with v0.5.0 and v0.5.1, whose goggles-side code for
@@ -123,7 +123,7 @@ instructions](../../release/v0.3.1/README.md), [one-click package](../../release
 
 **9. What is still experimental or not working?**
 
-- **v0.4.1 (01.00.1400):** a pre-release; the README notes that its changed launcher has not yet been run on goggles.
+- **v0.4.1 (01.00.1400):** a pre-release; the [status log](../STATUS.md) notes that its changed launcher has not yet been run on goggles.
 - **v0.4.2 (01.00.1400):** the one-click colour package and the automatic channel search have not yet been run on
   goggles, only on a PC with a stand-in for them. Testers are wanted.
 - **v0.3.1 (01.00.1400):** black and white only, and the gain is tuned for a drone close by (tested up to 5 m). Fast
@@ -133,7 +133,7 @@ instructions](../../release/v0.3.1/README.md), [one-click package](../../release
   you use Shramko Goggles Link 1.7.0's PC screen mode with the Permanent mode installed, switch the goggles off and on.
 - **Mac:** v0.3.1 and v0.4: a live run on a Mac isn't supported yet. v0.5.4: its page says `analog_menu.sh` runs on a
   Mac; whether it was tried on one is not said in the docs yet.
-- **Across versions:** the latency is not measured on any of them. On v0.4 a PAL camera was not tried with a drone.
+- **Across versions:** the latency has not been proven yet on any of them. On v0.4 a PAL camera was not tried with a drone.
   Checks were made on one pair of goggles.
 
 ([README: Two modes](../../README.md#two-modes), [README: Where it is now](../../README.md#where-it-is-now), [README:
@@ -143,12 +143,12 @@ release instructions](https://github.com/AndriiShramko/shramko-analog-fpv-link/b
 
 **10. What latency has actually been measured, and what is only a model?**
 
-Glass-to-glass latency — the time from the camera lens to your eye — has not been measured on any version, v0.4.1
+Glass-to-glass latency — the time from the camera lens to your eye — has not been proven yet on any version, v0.4.1
 and v0.5.4 included. In a flash test in the night to 11 December with the project's own black-and-white decoder
 (before v0.3.0; not v0.4.1 or v0.5.4), a response showed 35-55 ms after a flash (median about 48 ms), but only on 19 %
 of the flashes; the test needs 25 %. The project's model, an estimate rather than a result, puts the v0.1 build at
 about 25-31 ms on average (about 45-70 ms in the worst 1 of 20 cases). On v0.3.1, the whole-field
-writer costs about +5 ms by the model, not measured; `--writer front` removes it and brings the tear back. ([README:
+writer costs about +5 ms by the model, not proven yet; `--writer front` removes it and brings the tear back. ([README:
 Where it is now](../../README.md#where-it-is-now), [status log](../STATUS.md), [what works and what does
 not](../KNOWLEDGE.md), [v0.3.1 release instructions](../../release/v0.3.1/README.md))
 
@@ -210,7 +210,7 @@ instructions](https://github.com/AndriiShramko/shramko-analog-fpv-link/blob/v0.4
   goggles: [how to test it](https://github.com/AndriiShramko/shramko-analog-fpv-link/issues/134).
   ([one-click package v0.4.2](../../release/oneclick-v0.4/README.md))
 - **Firmware 01.00.1400, colour (v0.4.1):** not one-click. You type a few commands in Git Bash and give your camera's
-  frequency. The README notes that its changed launcher has not yet been run on goggles. ([README: Two
+  frequency. The [status log](../STATUS.md) notes that its changed launcher has not yet been run on goggles. ([README: Two
   modes](../../README.md#two-modes), [README: Download](../../README.md#download), [v0.4.1 release
   instructions](https://github.com/AndriiShramko/shramko-analog-fpv-link/blob/v0.4.1-alpha/release/v0.4/README.md))
 - **Firmware 01.00.1600 (v0.5.4):** no Git Bash needed: you type one PowerShell command per step. Its `install` is
