@@ -961,6 +961,11 @@ mode = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'mode.txt')
 if mode == 'garbage':
     print('not json at all')
     sys.exit(0)
+if mode == 'hang':     # starts a grandchild (like bash or adb) and never answers
+    import subprocess, time
+    g = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(120)'])
+    open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'grandchild.pid'), 'w').write(str(g.pid))
+    time.sleep(120)
 print('log line from the module', file=sys.stderr)
 print(json.dumps({'contract': 1, 'protocol': 'menu-cli/1', 'version': 'v0.6.0-alpha', 'verb': a[0], 'ok': True,
                   'code': 'done', 'message': 'stub ' + a[0], 'firmware': '0900', 'model': 'ignored',
@@ -1046,3 +1051,25 @@ def test_unknown_model_still_refused(monkeypatch, tmp_path, capsys):
     rc = cli.main(['status', '--json', '--adb', 'adb', '--lock', str(tmp_path / 'lock'), '--out', str(tmp_path / 'r')])
     o = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
     assert rc == 3 and o['code'] == 'not_goggles3', o
+
+
+def pid_alive(pid):
+    if os.name == 'nt':
+        r = subprocess.run(['tasklist', '/FI', 'PID eq %d' % pid, '/NH'], capture_output=True, text=True)
+        return str(pid) in r.stdout
+    try:
+        os.kill(pid, 0)
+    except OSError:
+        return False
+    return True
+
+
+def test_model_timeout_kills_the_whole_tree_before_the_lock_is_freed(monkeypatch, tmp_path, capsys):
+    cli = model_cli(monkeypatch, tmp_path, 'e3t_zv300', 'hang')
+    monkeypatch.setattr(cli, 'MODEL_TIMEOUT', 4)
+    rc = cli.main(['status', '--json', '--adb', 'adb', '--lock', str(tmp_path / 'lock'), '--out', str(tmp_path / 'r')])
+    o = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
+    assert rc == 1 and o['code'] == 'failed' and o['needs_power_cycle'] is True, o
+    pid = int((tmp_path / 'pkg' / 'models' / 'n3' / 'grandchild.pid').read_text())
+    assert not pid_alive(pid), 'the module\'s child outlived the timeout'
+    assert not (tmp_path / 'lock').exists()

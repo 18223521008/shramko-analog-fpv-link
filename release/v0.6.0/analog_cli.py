@@ -366,6 +366,25 @@ def run_menu(run, argv):
     return rc, res, err
 
 
+def kill_tree(p):
+    """Stop a timed-out module and everything it started (bash, adb), then reap it."""
+    try:
+        if os.name == 'nt':
+            subprocess.run(['taskkill', '/T', '/F', '/PID', str(p.pid)], capture_output=True, timeout=60)
+        else:
+            os.killpg(p.pid, 9)
+    except (OSError, subprocess.SubprocessError):
+        pass
+    try:
+        p.kill()
+    except OSError:
+        pass
+    try:
+        p.communicate(timeout=30)
+    except (subprocess.SubprocessError, OSError, ValueError):
+        pass
+
+
 def run_model(run, a, verb, other, serial, out_dir, result):
     """Hand the command to models/<m>/analog_cli_<m>.py for N3 or Goggles 2 and copy its JSON answer into result.
     This process keeps the lock (ANALOG_LOCK_HELD=1 tells the module not to take it again)."""
@@ -384,17 +403,19 @@ def run_model(run, a, verb, other, serial, out_dir, result):
             argv += ['--' + key.replace('_', '-'), getattr(a, key)]
     env = dict(os.environ, ANALOG_LOCK_HELD='1', ANALOG_LOCK=str(a.lock))
     run.say('%s: handing %s to models/%s' % (name, verb, folder))
+    p = subprocess.Popen(argv, cwd=str(entry.parent), env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                         text=True, encoding='utf-8', errors='replace', start_new_session=(os.name != 'nt'))
     try:
-        p = subprocess.run(argv, cwd=str(entry.parent), env=env, capture_output=True, text=True,
-                           encoding='utf-8', errors='replace', timeout=MODEL_TIMEOUT)
+        out, errs = p.communicate(timeout=MODEL_TIMEOUT)
     except subprocess.TimeoutExpired:
+        kill_tree(p)      # the module's bash and adb go too, before the caller frees the lock
         result.update(code='failed', text='%s: %s did not answer in %d s; switch the goggles off and on to be sure '
                       'they are back to stock' % (name, verb, MODEL_TIMEOUT), needs_power_cycle=True)
         return 1
-    for line in (p.stderr or '').splitlines():
+    for line in (errs or '').splitlines():
         run.say('[%s] %s' % (folder, line))
     answer = None
-    for line in reversed((p.stdout or '').strip().splitlines()):
+    for line in reversed((out or '').strip().splitlines()):
         try:
             answer = json.loads(line)
             break
