@@ -215,20 +215,24 @@ static void test_log_cleaner_safety(void)
     lc_scan_dirs(dirs, &st_scan);
     CHECK(st_scan.files == 2 && st_scan.bytes == 25ULL, "lc scan counts only safe regular logs");
 
-    lc_stats_t st_clean;
-    lc_clean_dirs(dirs, &st_clean);
-    CHECK(st_clean.files == 2 && st_clean.bytes == 25ULL, "lc clean removes 2 safe logs");
-    CHECK(access(p_log, F_OK) != 0 && access(p_sublog, F_OK) != 0, "lc removed logs");
-    CHECK(access(p_bak, F_OK) == 0, "lc preserved .bak");
-    CHECK(access(p_mp4, F_OK) == 0, "lc preserved .mp4");
+    /* The destructive cleaner (lc_clean_dirs / the unlink path) was REMOVED from
+     * this package. A scan must never delete: re-scan and confirm nothing is gone. */
+    lc_stats_t st_rescan;
+    lc_scan_dirs(dirs, &st_rescan);
+    CHECK(st_rescan.files == 2 && st_rescan.bytes == 25ULL, "lc rescan still counts, deletes nothing");
+    CHECK(access(p_log, F_OK) == 0 && access(p_sublog, F_OK) == 0, "lc scan kept the logs");
+    CHECK(access(p_bak, F_OK) == 0, "lc kept .bak");
+    CHECK(access(p_mp4, F_OK) == 0, "lc kept .mp4");
     CHECK(access(p_target, F_OK) == 0, "lc never followed symlink");
-    CHECK(access(p_sub, F_OK) == 0, "lc preserved subdirectory structure");
+    CHECK(access(p_sub, F_OK) == 0, "lc kept subdirectory structure");
 
     /* Cleanup temp sandbox */
     unlink(p_sym);
     unlink(p_target);
     unlink(p_mp4);
     unlink(p_bak);
+    unlink(p_log);
+    unlink(p_sublog);
     rmdir(p_sub);
     rmdir(dir);
 }
@@ -642,16 +646,16 @@ int main(int argc, char **argv)
         CHECK(strstr(out, "color_sat=80\n") != NULL, "color_sat persists in analog.conf");
     }
 
-    /* ---- System & Logs: auto-scan on enter + clean action ---- */
+    /* ---- System & Logs: auto-scan on enter (read-only; destructive clean action removed) ---- */
     init_ui(&ui);
     ui.cat = AM_CAT_SYSTEM;
     st.log_scanned = 0;
     rc = am_input(&ui, &s, &st, 28, 1500, g_theme_count);
     CHECK(rc == AM_RES_SCAN_LOGS && ui.depth == AM_DEPTH_SUB,
-          "entering SYSTEM triggers initial log scan");
+          "entering SYSTEM triggers initial read-only log scan");
     st.log_scanned = 1;
-    rc = am_input(&ui, &s, &st, 28, 1500, g_theme_count); /* row 0: R_CLEAN_LOGS */
-    CHECK(rc == AM_RES_CLEAN_LOGS, "OK on CLEAN INTERNAL LOGS queues cleanup");
+    rc = am_input(&ui, &s, &st, 28, 1500, g_theme_count); /* row 0 is now R_STATS (clean action removed) */
+    CHECK(rc == AM_RES_NONE && ui.stats == 1, "OK on LIVE STATS shows stats; no clean action exists");
 
     /* ---- OLED REFRESH row removed: timing now follows the detected standard
      *      (NTSC 60Hz 1:1 / PAL 100Hz 2:1), same row list on N3 and G3. ---- */

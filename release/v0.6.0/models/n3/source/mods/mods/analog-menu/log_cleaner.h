@@ -1,14 +1,17 @@
 /*
- * log_cleaner.h — Safe internal diagnostic log scanner & cleaner for AnalG3N.
+ * log_cleaner.h — Read-only internal diagnostic log SIZE SCANNER.
  *
- * Frees internal flash space consumed by hidden DJI diagnostic/blackbox logs
- * (resolving "not enough storage" alerts) while guaranteeing:
- *   - NEVER touches SD-card storage (/sdcard, /storage, /mnt/media_rw, DCIM)
- *   - NEVER touches /cali, /vendor, /system, or /data/local/tmp/odji
- *   - NEVER follows symlinks or removes directories (lstat + S_ISREG only)
- *   - NEVER removes calibration, NVRAM, stock backup, or config files
+ * MODIFIED for the Shramko Analog FPV Link N3 package (see ../../../NOTICE.md):
+ * the destructive cleaner (lc_clean_dirs / the unlink path) was REMOVED. Upstream
+ * AnalG3N shipped a "CLEAN INTERNAL LOGS" action that deleted files under the DJI
+ * /blackbox/* directories (flight-controller logs included); that survives a
+ * power-off and so has no place in a Try (volatile) package. What remains here
+ * only COUNTS files and bytes for a display; it never removes anything.
+ *   - reads only; opens no file for writing and calls no unlink()
+ *   - NEVER follows symlinks or descends into SD-card/calibration/vendor paths
  *
- * License: GPL-3.0-or-later. Original code for AnalG3N (based on OpenDJI).
+ * License: GPL-3.0-or-later. Original code for AnalG3N (based on OpenDJI);
+ * cleaner removed by the Shramko package.
  */
 #ifndef ODJI_LOG_CLEANER_H
 #define ODJI_LOG_CLEANER_H
@@ -125,7 +128,8 @@ static int lc_is_safe_log_file(const char *name)
     return 1;
 }
 
-static void lc_walk_dir(const char *dir, int do_unlink, int depth, lc_stats_t *st)
+/* Read-only: count regular log files/bytes. Never unlinks, never follows symlinks. */
+static void lc_walk_dir(const char *dir, int depth, lc_stats_t *st)
 {
     if (!dir || !st || depth > 3 || !lc_is_safe_dir(dir)) return;
     DIR *d = opendir(dir);
@@ -140,21 +144,14 @@ static void lc_walk_dir(const char *dir, int do_unlink, int depth, lc_stats_t *s
         if (lstat(path, &sb) != 0) continue;
         if (S_ISLNK(sb.st_mode)) continue; /* NEVER follow symlinks */
         if (S_ISDIR(sb.st_mode)) {
-            lc_walk_dir(path, do_unlink, depth + 1, st);
+            lc_walk_dir(path, depth + 1, st);
             continue;
         }
         if (!S_ISREG(sb.st_mode)) continue;
         if (!lc_is_safe_log_file(e->d_name)) continue;
         uint64_t sz = (sb.st_size > 0) ? (uint64_t)sb.st_size : 0ULL;
-        if (do_unlink) {
-            if (unlink(path) == 0) {
-                st->files++;
-                st->bytes += sz;
-            }
-        } else {
-            st->files++;
-            st->bytes += sz;
-        }
+        st->files++;
+        st->bytes += sz;
     }
     closedir(d);
 }
@@ -166,18 +163,7 @@ static void lc_scan_dirs(const char *const *dirs, lc_stats_t *out)
     out->bytes = 0;
     if (!dirs) return;
     for (int i = 0; dirs[i]; i++) {
-        lc_walk_dir(dirs[i], 0, 0, out);
-    }
-}
-
-static void lc_clean_dirs(const char *const *dirs, lc_stats_t *out)
-{
-    if (!out) return;
-    out->files = 0;
-    out->bytes = 0;
-    if (!dirs) return;
-    for (int i = 0; dirs[i]; i++) {
-        lc_walk_dir(dirs[i], 1, 0, out);
+        lc_walk_dir(dirs[i], 0, out);
     }
 }
 

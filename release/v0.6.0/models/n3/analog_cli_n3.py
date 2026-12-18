@@ -2,10 +2,11 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """analog_cli_n3.py - Shramko Analog FPV Link v0.6.0-alpha, DJI Goggles N3 module (firmware 01.00.0900).
 
-Analog 5.8 GHz in the N3's own Sparrow2 radio, no external receiver. This package ships a volatile Try (RAM only)
-that is gone at the next power-off, plus pause/resume so the Shramko Goggles Link dispatcher can hand the radio and
-screen back to the PC-screen path and take them again. Everything is RAM: it never writes /vendor or /system, and
-switching the goggles off always restores 100% stock DJI O4.
+Analog 5.8 GHz in the N3's own Sparrow2 radio, no external receiver. This package ships a volatile Try plus
+pause/resume so the Shramko Goggles Link dispatcher can hand the radio and screen back to the PC-screen path and take
+them again. The Try writes only under /data/local/tmp - it never touches /vendor or /system, and switching the
+goggles off always returns the radio and screen to 100% stock DJI O4. The payload FILES stay on /data (which is
+flash, not RAM) until `end` deletes them, but they are inert: nothing starts them at boot (see README.md).
 
 PERMANENT (reboot-surviving) Analog is NOT shipped for the N3 in v0.6.0. The mechanism exists upstream (analog-n3,
 GPL-3.0-or-later: a 14-byte hook in the goggles' own /vendor/lib64/gps.default.so), but no independent N3 owner has
@@ -20,15 +21,18 @@ as  models/n3/analog_cli_n3.py <verb> [options]  with ANALOG_LOCK_HELD=1 and pri
 3 entry prints (it also carries `message` and `model` for the dispatcher, and an extra read-only `n3` field).
 
     python analog_cli_n3.py status [--json]              read-only: what of ours is on the N3, and if it is ready
-    python analog_cli_n3.py try    --accept-risk [--json] Temporary (RAM): ANALOG until the goggles are switched off
-    python analog_cli_n3.py end    --accept-risk [--json] stop the Temporary, revert the radio, delete the RAM payload
+    python analog_cli_n3.py try    --accept-risk [--json] Temporary: ANALOG until the goggles are switched off
+    python analog_cli_n3.py end    --accept-risk [--json] stop the Temporary, revert the radio, delete the payload
     python analog_cli_n3.py pause  --accept-risk [--json] stop a running Analog now (radio+screen back to DJI/PC), keep
-                                                          the payload staged; does not touch boot or any install
-    python analog_cli_n3.py resume --accept-risk [--json] start Analog again from the staged RAM payload
+                                                          the staged payload; does not touch boot or any install
+    python analog_cli_n3.py resume --accept-risk [--json] start Analog again from the payload already staged on the N3
 
-usb-off/usb-on are not implemented for the N3 in v0.6.0; install/remove/boot-off/boot-on refuse (see above). Every
-verb but status needs --accept-risk. An unknown verb or bad arguments print a JSON `refused` object and change
-nothing.
+NOTE on pause/resume: the menu-cli/1 contract documents pause/resume as Permanent-only (refused in Temporary mode).
+The N3 ships them for the Temporary session instead, so Goggles Link can free and reclaim the radio/screen; the
+result carries an n3.contract_note saying so. usb-off/usb-on are not implemented for the N3 in v0.6.0;
+install/remove/boot-off/boot-on refuse (see above). Every verb but status needs --accept-risk. An unknown verb or bad
+arguments print a JSON `refused` object and change nothing. try/resume refuse (not_ours) when a /vendor install this
+module did not create is present, so they never run someone else's root helpers or radio hook.
 
 Entry onto the N3: the N3's adb is not root by default and v0.6.0 brings NO new exploit. It uses a root adb already
 open on firmware 01.00.0900 (opened by the owner, e.g. with Shramko Goggles Link's experimental N3 path). When adb
@@ -36,16 +40,17 @@ does not see a rooted N3 on 01.00.0900, every verb refuses and writes nothing.
 
 NOT VERIFIED ON N3 HARDWARE by us. There is no N3 on the maintainer's bench. The on-goggles binaries are built from
 source/ by source/build.sh and are not committed; owners verify on real hardware (issue #73). When the built payload
-(bin/) is absent, the writing verbs refuse with payload_not_built and change nothing.
+(bin/) is absent, try refuses with payload_not_built and changes nothing.
 
 Options: --adb PATH (default: adb on PATH, or $ANALOG_ADB - a program path, never a device directory), --out DIR (run
 folder), --lock DIR (ignored when ANALOG_LOCK_HELD=1, i.e. the dispatcher already holds the goggles lock), --serial
 SERIAL, --expect-device SERIAL, --expect-incremental N (firmware build; refuse before any change when the one adb
 device is another one), --label TEXT, --no-service-mode and --ggl-setup (accepted for contract parity, ignored on
 the N3). Unknown options are accepted and ignored. Every device path this module touches is a constant in the code,
-never taken from the environment. With --json the last line of standard output is one JSON object (contract
-menu-cli/1); the log goes to standard error. Exit codes: 0 done, 1 failed, 2 the risk was not accepted, 3 refused
-(nothing was changed).
+never taken from the environment. The whole run is bounded by a 780 s deadline (under the dispatcher's 900 s); if it
+runs out, the module answers JSON with needs_power_cycle. With --json the last line of standard output is one JSON
+object (contract menu-cli/1); the log goes to standard error. Exit codes: 0 done, 1 failed, 2 the risk was not
+accepted, 3 refused (nothing was changed).
 """
 import argparse
 import hashlib
@@ -70,10 +75,17 @@ BIN_DIR = HERE / 'bin'                 # built payload (source/build.sh writes h
 ISSUE_N3 = 'https://github.com/AndriiShramko/shramko-analog-fpv-link/issues/73'
 REPORT_URL = 'https://github.com/AndriiShramko/shramko-analog-fpv-link/issues/57'
 
-VENDOR_ODJI = '/vendor/odji'           # read-only check only: marks a permanent install this module did not create
-STATE_DIR = '/data/local/tmp/odji'     # the RAM Try lives entirely under /data/local/tmp
+PIPELINE_TIMEOUT = 780                 # whole-run budget, under the dispatcher's 900 s (matches the Goggles 2 module)
+STATE_DIR = '/data/local/tmp/odji'     # the Try lives entirely under /data/local/tmp
+# A /vendor install this module did not create. try/resume refuse (not_ours) when any of these is present, so our Try
+# never runs someone else's root helpers or radio hook (analog-n3's N3 layout is flat /vendor files).
+FOREIGN_MARKERS = ('/vendor/odji', '/vendor/die_probe', '/vendor/s2_usb3_ctl', '/vendor/s2_rf_switch.sh')
+# What "our Try is staged on the N3" means for resume: the daemon binary, the radio switch, the loader and a mod.
+DEVICE_STAGE = ('/data/local/tmp/s2_sdr_daemon', '/data/local/tmp/odji/s2_rf_switch.sh',
+                '/data/local/tmp/odji/libodji_loader.so', '/data/local/tmp/odji/mods/mod_display_hook.so')
+RADIO_ON_MARKER = '/data/local/tmp/odji/analog-on'   # the daemon writes it; revert removes it
 
-# The RAM Try payload: file in bin/ -> (destination on the goggles, make executable). Mirrors source/sdr/
+# The Try payload: file in bin/ -> (destination on the goggles, make executable). Mirrors source/sdr/
 # odji_analog_start.sh exactly (zero /vendor or /system writes). The mod .so set is pushed into odji/mods/.
 PAYLOAD_BINS = (
     ('s2_usb3_ctl', '/data/local/tmp/s2_usb3_ctl', True),
@@ -99,9 +111,9 @@ PRELOAD = (':'.join('/data/local/tmp/odji/mods/' + m for m in
 PERM_NOT_SHIPPED = (
     'Permanent (reboot-surviving) Analog is not shipped for the DJI Goggles N3 in v0.6.0: no independent N3 owner '
     'has confirmed a boot install works on firmware %s, and the public reports on 0900 show the permanent/boot path '
-    'failing. This package ships Try (RAM) only - run `try` for a one-off session (gone at power-off), or `pause`/'
-    '`resume`. Permanent N3 is tracked for owners in %s with the requirements to enable it; the upstream mechanism '
-    'is analog-n3 (GPL-3.0-or-later). Nothing was changed.' % (FIRMWARE_WANT, ISSUE_N3)
+    'failing. This package ships Try only - run `try` for a one-off session (gone at power-off), or `pause`/`resume`. '
+    'Permanent N3 is tracked for owners in %s with the requirements to enable it; the upstream mechanism is analog-n3 '
+    '(GPL-3.0-or-later). Nothing was changed.' % (FIRMWARE_WANT, ISSUE_N3)
 )
 VERBS_REFUSED = {
     'install': (PERM_NOT_SHIPPED, 'perm_not_shipped'),
@@ -113,11 +125,15 @@ VERBS_REFUSED = {
 }
 VERBS_REAL = ['status', 'try', 'end', 'pause', 'resume']
 ALL_VERBS = VERBS_REAL + sorted(VERBS_REFUSED)
+CONTRACT_NOTE = ('menu-cli/1 documents pause/resume as Permanent-only; the N3 ships them for the Temporary (RAM) '
+                 'session so Goggles Link can free and reclaim the radio/screen. See PR #209.')
 
 SERIAL_RE = re.compile(r'[A-Za-z0-9._:][A-Za-z0-9._:-]{0,63}')     # an adb serial we pass on; never starts with '-'
 INCREMENTAL_RE = re.compile(r'[0-9]{1,12}')
 LABEL_RE = re.compile(r'[A-Za-z0-9._-]{1,40}')
 CODE_SUFFIXES = {'.py', '.pyc', '.pyo', '.pyd', '.pth', '.dll', '.so', '.exe', '.ps1', '.cmd', '.bat'}
+
+_DEADLINE = None                       # time.monotonic() past which the whole run must stop (set in main)
 
 
 class Refused(Exception):
@@ -127,6 +143,10 @@ class Refused(Exception):
         super().__init__(text)
         self.code = code
         self.reason = reason            # the N3 machine word for the extra `n3` field
+
+
+class Deadline(Exception):
+    """The whole-run time budget ran out. The module answers JSON itself instead of letting the dispatcher kill it."""
 
 
 class _ArgError(Exception):
@@ -178,8 +198,8 @@ def check_sums(folder):
 
 def unlisted_code(folder):
     """Files on the PC side that Python could import or that could be dropped next to ours to hijack a run, that
-    SHA256SUMS.txt does not list. runs/ holds only our own logs; bin/ is the device payload built by
-    source/build.sh (pushed to the goggles, never imported here), so neither is a PC-side code surface."""
+    SHA256SUMS.txt does not list. runs/ holds only our own logs. v0.6.0 commits no bin/; if a later release ever
+    ships bin/ (the device payload), every file in it must be pinned too - unpinned_bin() enforces that separately."""
     sums = folder / 'SHA256SUMS.txt'
     listed = {ln.split()[1].lstrip('*') for ln in sums.read_text(encoding='utf-8').splitlines()
               if len(ln.split()) == 2} if sums.is_file() else set()
@@ -193,12 +213,58 @@ def unlisted_code(folder):
     return sorted(out)
 
 
-def adb_cmd(adb, *args, timeout=120):      # every call is well under the dispatcher's 900 s budget
+def unpinned_bin(folder):
+    """If bin/ exists (a release that ships the built payload), every file under it must be in SHA256SUMS.txt. The
+    binaries are pushed to the goggles, so an unpinned one is a supply-chain hole. v0.6.0 ships no bin/, so this is
+    empty; it refuses the day a release adds one without pinning it."""
+    binp = folder / 'bin'
+    if not binp.is_dir():
+        return []
+    sums = folder / 'SHA256SUMS.txt'
+    listed = {ln.split()[1].lstrip('*') for ln in sums.read_text(encoding='utf-8').splitlines()
+              if len(ln.split()) == 2} if sums.is_file() else set()
+    return sorted(p.relative_to(folder).as_posix() for p in binp.rglob('*')
+                  if p.is_file() and p.relative_to(folder).as_posix() not in listed)
+
+
+def _kill_tree(proc):
+    """Best-effort kill of an adb child and its descendants (adb may fork an adb server)."""
     try:
-        r = subprocess.run([adb, *args], capture_output=True, text=True, timeout=timeout)
-        return r.returncode, (r.stdout or '').replace('\r', ''), (r.stderr or '').replace('\r', '')
+        if os.name == 'nt':
+            subprocess.run(['taskkill', '/F', '/T', '/PID', str(proc.pid)], capture_output=True, timeout=10)
+        else:
+            proc.kill()
+    except Exception:       # noqa: BLE001 - cleanup must never raise
+        pass
+
+
+def adb_cmd(adb, *args, timeout=120):
+    """One adb invocation, bounded by both its own timeout and the whole-run deadline. On timeout the process tree is
+    killed; when the whole-run budget is gone, Deadline is raised so the module answers JSON itself."""
+    global _DEADLINE
+    if _DEADLINE is not None:
+        remaining = _DEADLINE - time.monotonic()
+        if remaining <= 0:
+            raise Deadline('the N3 pipeline ran past its %d s budget' % PIPELINE_TIMEOUT)
+        timeout = max(1, min(timeout, int(remaining)))
+    try:
+        proc = subprocess.Popen([adb, *args], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    except OSError as e:
+        return -1, '', str(e)
+    try:
+        out, err = proc.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        _kill_tree(proc)
+        try:
+            proc.communicate(timeout=5)
+        except Exception:   # noqa: BLE001
+            pass
+        if _DEADLINE is not None and time.monotonic() >= _DEADLINE:
+            raise Deadline('the N3 pipeline ran past its %d s budget' % PIPELINE_TIMEOUT)
+        return -1, '', 'adb timed out after %d s' % timeout
     except (OSError, subprocess.SubprocessError) as e:
         return -1, '', str(e)
+    return proc.returncode, (out or '').replace('\r', ''), (err or '').replace('\r', '')
 
 
 def adb_devices(adb):
@@ -242,8 +308,8 @@ def is_root(adb, serial):
 
 
 def payload_ready():
-    """The names missing from bin/ for a RAM Try, or [] when the whole RAM payload is built and present. Checks that
-    each file EXISTS (never an executable bit, which does not exist on Windows)."""
+    """The names missing from bin/ for a Try, or [] when the whole payload is built and present. Checks that each
+    file EXISTS (never an executable bit, which does not exist on Windows)."""
     if not BIN_DIR.is_dir():
         return ['bin/ (run source/build.sh)']
     miss = [n for n, _dest, _x in PAYLOAD_BINS if not (BIN_DIR / n).is_file()]
@@ -261,48 +327,88 @@ def path_exists(adb, serial, path):
     return rc == 0 and '__Y__' in out
 
 
+def detect_ours(adb, serial):
+    """What of OURS is live on the N3 - not just the SDR daemon. The daemon can crash while our LD_PRELOADed
+    dji_glasses and the hooked radio stay up; pause/end must still hand the radio and screen back then. Checks:
+    the daemon process, a dji_glasses whose environ LD_PRELOAD points into our /data/local/tmp/odji, and the
+    radio live-analog marker the daemon writes (removed on revert)."""
+    daemon = daemon_running(adb, serial)
+    rc, out, _ = sh(adb, serial,
+                    "for p in $(ls -1 /proc 2>/dev/null | grep -E '^[0-9]+$'); do "
+                    "tr '\\0' '\\n' < /proc/$p/environ 2>/dev/null | "
+                    "grep -q 'LD_PRELOAD=.*data/local/tmp/odji' && { echo __UI__; break; }; done")
+    ui = '__UI__' in out
+    radio = path_exists(adb, serial, RADIO_ON_MARKER)
+    return {'daemon': daemon, 'ui': ui, 'radio': radio, 'any': daemon or ui or radio}
+
+
+def foreign_present(adb, serial):
+    """The /vendor markers of an install this module did not create that are present on the N3."""
+    return [p for p in FOREIGN_MARKERS if path_exists(adb, serial, p)]
+
+
+def staged_on_device(adb, serial):
+    """True when our Try payload is already staged under /data/local/tmp (so resume can start it without a push)."""
+    return all(path_exists(adb, serial, p) for p in DEVICE_STAGE)
+
+
 def read_state(adb, serial):
-    """Read-only picture of what of ours is on the N3. A RAM Try lives only under /data/local/tmp; /vendor/odji
-    marks a permanent install this module did not create (we ship no permanent install), which we report but do not
-    manage."""
-    running = daemon_running(adb, serial)
-    foreign_perm = path_exists(adb, serial, VENDOR_ODJI)
-    if running:
+    """Read-only picture of what of ours is on the N3. A Try lives only under /data/local/tmp; a /vendor marker means
+    a permanent install this module did not create (we ship no permanent install), which we report but do not
+    manage. `running` is true when ANY part of ours is live, not only the daemon (see detect_ours)."""
+    ours = detect_ours(adb, serial)
+    foreign = foreign_present(adb, serial)
+    if ours['any']:
         state = 'temporary_until_power_off'
-    elif foreign_perm:
+    elif foreign:
         state = 'foreign_permanent_present'
     else:
         state = 'not_installed'
-    return {'state': state, 'running': running, 'foreign_perm': foreign_perm,
-            'session': {'running': running, 'healthy': running, 'mode': 'start' if running else None}}
+    running = ours['any']
+    return {'state': state, 'running': running, 'ours': ours, 'foreign': foreign,
+            'session': {'running': running, 'healthy': ours['daemon'] and ours['ui'],
+                        'mode': 'start' if running else None}}
 
 
-def deploy_and_start(run, adb, serial, out_dir):
-    """Push the RAM payload to /data/local/tmp/odji/ and start the volatile daemon + UI. Everything is RAM only."""
-    run.say('[1/4] deploying volatile SDR engine to /data/local/tmp/odji/ (zero /vendor or /system writes)')
+def push_payload(run, adb, serial):
+    """Push the Try payload to /data/local/tmp/odji/ (zero /vendor or /system writes). On ANY push failure, delete
+    the partial payload and refuse, so a half-deployed state is never left on the goggles."""
+    run.say('[1/4] deploying the SDR engine to /data/local/tmp/odji/ (zero /vendor or /system writes)')
     sh(adb, serial, 'mkdir -p /data/local/tmp/odji/mods /data/local/tmp/odji/themes /data/local/tmp/odji/bg')
-    for name, dest, _make_x in PAYLOAD_BINS:
-        src = BIN_DIR / name
-        rc, _o, err = adb_cmd(adb, '-s', serial, 'push', str(src), dest)
-        if rc != 0:
-            raise Refused('adb push failed for %s: %s' % (name, (err or '').strip()[:120]), code='failed')
-    for m in PAYLOAD_MODS:
-        adb_cmd(adb, '-s', serial, 'push', str(BIN_DIR / 'mods' / m), '/data/local/tmp/odji/mods/' + m)
-    n3mod = BIN_DIR / 'mods' / PAYLOAD_MOD_N3
-    if n3mod.is_file():
-        adb_cmd(adb, '-s', serial, 'push', str(n3mod), '/data/local/tmp/odji/mods/' + PAYLOAD_MOD_N3)
-        sh(adb, serial, 'touch /data/local/tmp/odji/menu-inject-on')
-    else:
-        sh(adb, serial, 'rm -f /data/local/tmp/odji/mods/%s /data/local/tmp/odji/menu-inject-on' % PAYLOAD_MOD_N3)
-    sh(adb, serial, 'chmod +x /data/local/tmp/s2_usb3_ctl /data/local/tmp/die_probe '
-                    '/data/local/tmp/s2_sdr_daemon /data/local/tmp/odji/s2_rf_switch.sh')
-    run.say('[2/4] starting standalone s2_sdr_daemon (RAM)')
+    try:
+        for name, dest, _make_x in PAYLOAD_BINS:
+            rc, _o, err = adb_cmd(adb, '-s', serial, 'push', str(BIN_DIR / name), dest)
+            if rc != 0:
+                raise Refused('adb push failed for %s: %s' % (name, (err or '').strip()[:120]), code='failed')
+        for m in PAYLOAD_MODS:
+            rc, _o, err = adb_cmd(adb, '-s', serial, 'push', str(BIN_DIR / 'mods' / m),
+                                  '/data/local/tmp/odji/mods/' + m)
+            if rc != 0:
+                raise Refused('adb push failed for mods/%s: %s' % (m, (err or '').strip()[:120]), code='failed')
+        n3mod = BIN_DIR / 'mods' / PAYLOAD_MOD_N3
+        if n3mod.is_file():
+            adb_cmd(adb, '-s', serial, 'push', str(n3mod), '/data/local/tmp/odji/mods/' + PAYLOAD_MOD_N3)
+            sh(adb, serial, 'touch /data/local/tmp/odji/menu-inject-on')
+        else:
+            sh(adb, serial,
+               'rm -f /data/local/tmp/odji/mods/%s /data/local/tmp/odji/menu-inject-on' % PAYLOAD_MOD_N3)
+        sh(adb, serial, 'chmod +x /data/local/tmp/s2_usb3_ctl /data/local/tmp/die_probe '
+                        '/data/local/tmp/s2_sdr_daemon /data/local/tmp/odji/s2_rf_switch.sh')
+    except Refused:
+        run.say('push failed mid-deploy; deleting the partial payload (the radio was not touched)')
+        remove_try_payload(run, adb, serial)
+        raise
+
+
+def start_engine(run, adb, serial, out_dir):
+    """Start the daemon and the overlayed UI from the payload already staged under /data/local/tmp. No push here."""
+    run.say('[2/4] starting standalone s2_sdr_daemon')
     sh(adb, serial,
        "pkill -x s2_sdr_daemon 2>/dev/null || killall s2_sdr_daemon 2>/dev/null || true; "
        "rm -f /data/local/tmp/odji/DISABLED /data/local/tmp/o/rfpu; mkdir -p /data/local/tmp/o; "
        "chmod 777 /data/local/tmp/o; sleep 0.2; "
        "nohup /data/local/tmp/s2_sdr_daemon --daemon >/data/local/tmp/odji/sdr-daemon.log 2>&1 </dev/null &")
-    run.say('[3/4] reloading dji_glasses with the volatile Analog Source overlay')
+    run.say('[3/4] reloading dji_glasses with the Analog Source overlay')
     sh(adb, serial,
        "setprop dji.glasses_service 0; sleep 0.6; pkill -x dji_glasses 2>/dev/null || true; sleep 0.4; "
        "LD_PRELOAD=%s ODJI_MODS_DIR=/data/local/tmp/odji/mods ODJI_STATE_DIR=/data/local/tmp/odji "
@@ -314,9 +420,14 @@ def deploy_and_start(run, adb, serial, out_dir):
         (out_dir / 'sdr-daemon.log').write_text(log, encoding='utf-8')
 
 
+def deploy_and_start(run, adb, serial, out_dir):
+    push_payload(run, adb, serial)
+    start_engine(run, adb, serial, out_dir)
+
+
 def stop_radio_ui(run, adb, serial):
     """Stop a running Analog now: stop the daemon, revert the Sparrow2 radio to stock DJI O4, restore the stock UI.
-    Leaves the staged RAM payload in place (so resume can start again). Mirrors source/sdr/odji_analog_start.sh
+    Leaves the staged payload in place (so resume can start again). Mirrors source/sdr/odji_analog_start.sh
     --stop; harmless when nothing of ours is running. Does NOT touch any boot config or install."""
     run.say('[1/3] stopping s2_sdr_daemon and clearing the live analog state')
     sh(adb, serial, "pkill -x s2_sdr_daemon 2>/dev/null || killall s2_sdr_daemon 2>/dev/null || true; "
@@ -331,9 +442,9 @@ def stop_radio_ui(run, adb, serial):
 
 
 def remove_try_payload(run, adb, serial):
-    """Delete everything the RAM Try staged under /data/local/tmp (the three binaries, /data/local/tmp/odji and
+    """Delete everything the Try staged under /data/local/tmp (the three binaries, /data/local/tmp/odji and
     /data/local/tmp/o). Only /data/local/tmp is touched; never /vendor or /system."""
-    run.say('removing the volatile Try payload from /data/local/tmp')
+    run.say('removing the Try payload from /data/local/tmp')
     sh(adb, serial, 'rm -f /data/local/tmp/s2_usb3_ctl /data/local/tmp/s2_sdr_daemon /data/local/tmp/die_probe; '
                     'rm -rf /data/local/tmp/odji /data/local/tmp/o')
 
@@ -369,7 +480,7 @@ def new_result(verb, label=None):
             'text': '', 'message': '', 'model': None, 'state': None, 'run_dir': None, 'result': None,
             'tinkerglass_usb': None, 'stock_now': None, 'needs_power_cycle': None, 'needs_reboot': None,
             'firmware': None, 'pinned_bundle': None, 'label': label or None, 'ours': None, 'ours_reason': None,
-            'session': None, 'was_running': None, 'mode_kept': None, 'writes': None, 'backup': None,
+            'foreign': None, 'session': None, 'was_running': None, 'mode_kept': None, 'writes': None, 'backup': None,
             'features': list(FEATURES),
             'n3': {'model': MODEL, 'ready': False, 'reason': None, 'firmware_want': FIRMWARE_WANT}}
 
@@ -383,9 +494,18 @@ def emit(result, as_json, rc):
 
 
 def main(argv=None):
+    global _DEADLINE
     raw = list(sys.argv[1:] if argv is None else argv)
     as_json = '--json' in raw
-    ap = _Parser(prog='analog_cli_n3.py', add_help=True, description=__doc__.split('\n')[0])
+
+    if '--help' in raw or '-h' in raw:          # the dispatcher never sends it; answer JSON anyway, never argparse
+        r = new_result('help')
+        r.update(ok=True, code='done', message=__doc__.split('\n')[0],
+                 text='N3 module verbs: %s. install/remove/boot-off/boot-on refuse (Permanent not shipped). '
+                      'See README.md.' % ', '.join(ALL_VERBS))
+        return emit(r, as_json, 0)
+
+    ap = _Parser(prog='analog_cli_n3.py', add_help=False, description=__doc__.split('\n')[0])
     ap.add_argument('verb')                           # validated against ALL_VERBS below (no argparse choices here,
     ap.add_argument('--accept-risk', action='store_true')   # so an unknown verb becomes a JSON refused, not exit 2)
     ap.add_argument('--json', action='store_true')
@@ -402,7 +522,7 @@ def main(argv=None):
     ap.add_argument('--no-service-mode', action='store_true')
 
     # Parse. A bad command line (argparse.error) or an unknown/invalid verb or option value becomes a JSON refused
-    # object, exit 3 - never a bare argparse exit. --help is argparse's own exit (SystemExit), left as is.
+    # object, exit 3 - never a bare argparse exit.
     def refuse_cli(verb, text, reason):
         r = new_result(verb)
         r.update(code='refused', text=text, message=text)
@@ -463,8 +583,11 @@ def main(argv=None):
     lock_held = os.environ.get('ANALOG_LOCK_HELD') == '1'
     lock = Path(a.lock)
     have_lock = False
+    _DEADLINE = time.monotonic() + PIPELINE_TIMEOUT      # whole-run budget starts now; adb_cmd enforces it
     try:
-        bad = check_sums(HERE) + ['%s (not in SHA256SUMS.txt)' % n for n in unlisted_code(HERE)]
+        bad = (check_sums(HERE)
+               + ['%s (not in SHA256SUMS.txt)' % n for n in unlisted_code(HERE)]
+               + ['%s (bin/ not pinned)' % n for n in unpinned_bin(HERE)])
         if bad:
             raise Refused('these files differ from the pinned SHA-256: %s; download the release again'
                           % ', '.join(bad[:5]), code='tampered')
@@ -515,7 +638,7 @@ def main(argv=None):
 
         result['n3'].update(product=pb or pd)
         st = read_state(a.adb, serial)
-        result.update(state=st['state'], session=st['session'],
+        result.update(state=st['state'], session=st['session'], ours=st['ours'], foreign=st['foreign'],
                       stock_now=(st['state'] == 'not_installed'),
                       needs_power_cycle=(st['state'] == 'temporary_until_power_off'))
 
@@ -527,15 +650,16 @@ def main(argv=None):
                                 payload_missing=miss[:12])
             result.update(ok=True, code='done')
             if st['state'] == 'temporary_until_power_off':
-                result['text'] = ('A volatile Try session is running on the N3; switch the goggles off to stop, or '
-                                  'run end (which also deletes the RAM payload), or pause to free the radio/screen.')
+                result['text'] = ('A Try session is live on the N3 (%s); switch the goggles off to stop, or run end '
+                                  '(which also deletes the payload), or pause to free the radio/screen.'
+                                  % ', '.join(k for k in ('daemon', 'ui', 'radio') if st['ours'][k]))
             elif st['state'] == 'foreign_permanent_present':
-                result['text'] = ('A permanent Analog install (%s) is present on this N3 - this module did not create '
-                                  'it and does not manage it (v0.6.0 ships Try only). A reboot returns the radio to '
-                                  'stock; use that install\'s own uninstaller to remove it. pause stops a running '
-                                  'session so the PC screen can use the goggles.' % VENDOR_ODJI)
+                result['text'] = ('A permanent Analog install this module did not create is present on this N3 (%s) - '
+                                  'v0.6.0 ships Try only and does not manage it. A reboot returns the radio to stock; '
+                                  'use that install\'s own uninstaller. try/resume refuse while it is present.'
+                                  % ', '.join(st['foreign']))
             elif ready:
-                result['text'] = ('The N3 is on %s with a root adb. Run try for a one-off RAM Analog session (gone at '
+                result['text'] = ('The N3 is on %s with a root adb. Run try for a one-off Analog session (gone at '
                                   'power-off); use pause/resume to hand the radio and screen to the PC screen and back. '
                                   'Permanent Analog is not shipped for the N3 (not confirmed on 0900 by any owner; see '
                                   '%s). Not verified on N3 hardware by us.' % (FIRMWARE_WANT, ISSUE_N3))
@@ -546,9 +670,13 @@ def main(argv=None):
                                   'the N3 (see %s). Not verified on N3 hardware by us.' % (FIRMWARE_WANT, ISSUE_N3))
             return finish(0)
 
-        # from here: try / end / pause / resume. All need a built RAM payload (except end/pause, which only stop).
-        # --- try: start a RAM Temporary ---
+        # from here: try / end / pause / resume.
+        # --- try: start a Try session ---
         if verb == 'try':
+            if st['foreign']:
+                raise Refused('a /vendor install this module did not create is present (%s); try is refused so it '
+                              'never runs someone else\'s root helpers or radio hook. Remove that install first. '
+                              'Nothing was changed.' % ', '.join(st['foreign']), reason='not_ours')
             miss = payload_ready()
             if miss:
                 result['n3'].update(reason='payload_not_built', payload_missing=miss[:12])
@@ -559,82 +687,107 @@ def main(argv=None):
                                    'hardware by us yet (%s). Nothing was written to the goggles.' % ISSUE_N3)
                 return finish(1)
             if st['running']:
-                result.update(ok=True, code='done', text='A volatile Analog session is already running on the N3.')
+                result.update(ok=True, code='done', was_running=True,
+                              text='A Try session is already running on the N3.')
                 result['n3'].update(ready=True, reason='ok')
                 return finish(0)
             deploy_and_start(run, a.adb, serial, out_dir)
             st2 = read_state(a.adb, serial)
-            running = st2['running']
-            result.update(ok=running, code='done' if running else 'failed', state=st2['state'],
-                          session=st2['session'], stock_now=False, needs_power_cycle=True, was_running=False)
-            result['n3'].update(ready=True, reason='ok')
-            result['text'] = ('Volatile Analog is running: on the N3, open Switch Aircraft -> Analog FPV. Switch the '
-                              'goggles off, or run end, to return to 100%% stock DJI. Not verified on N3 hardware by '
-                              'us yet (%s).' % ISSUE_N3 if running else
-                              'the volatile daemon did not come up; see the run log. Switch the goggles off to be safe.')
-            return finish(0 if running else 1)
+            daemon_up, ui_up = st2['ours']['daemon'], st2['ours']['ui']
+            result.update(ok=daemon_up, code='done' if daemon_up else 'failed', state=st2['state'],
+                          session=st2['session'], ours=st2['ours'], stock_now=False,
+                          needs_power_cycle=st2['running'], was_running=False)
+            result['n3'].update(ready=True, reason='ok' if daemon_up else 'daemon_not_up', ui_preloaded=ui_up)
+            if daemon_up and ui_up:
+                result['text'] = ('Analog is running: on the N3, open Switch Aircraft -> Analog FPV. Switch the '
+                                  'goggles off, or run end, to return to 100%% stock DJI. Not verified on N3 hardware '
+                                  'by us yet (%s).' % ISSUE_N3)
+            elif daemon_up:
+                result['text'] = ('The SDR daemon is up but the overlayed dji_glasses UI was not detected; reopen '
+                                  'Switch Aircraft -> Analog FPV, or run end and try again. See the run log.')
+            else:
+                result['text'] = ('the daemon did not come up; see the run log. Switch the goggles off to be safe.')
+            return finish(0 if daemon_up else 1)
 
-        # --- resume: start again from the staged RAM payload ---
+        # --- resume: start again from the payload already staged on the N3 (no re-push) ---
         if verb == 'resume':
             if st['running']:
                 result.update(ok=True, code='done', state=st['state'], session=st['session'], was_running=True,
                               needs_power_cycle=True)
-                result['n3'].update(ready=True, reason='ok')
-                result['text'] = 'Analog is already running on the N3.'
+                result['n3'].update(ready=True, reason='ok', contract_note=CONTRACT_NOTE)
+                result['text'] = 'Analog is already running on the N3. ' + CONTRACT_NOTE
                 return finish(0)
-            miss = payload_ready()
-            if miss:
-                result['n3'].update(reason='payload_not_built', payload_missing=miss[:12])
-                result.update(code='failed',
-                              text='nothing to resume: the N3 Try payload is not built into this package (source only)'
-                                   '. Build it with source/build.sh and run try. Nothing was written.')
-                return finish(1)
-            deploy_and_start(run, a.adb, serial, out_dir)
+            if st['foreign']:
+                raise Refused('a /vendor install this module did not create is present (%s); resume is refused so it '
+                              'never runs someone else\'s root helpers or radio hook. Nothing was changed.'
+                              % ', '.join(st['foreign']), reason='not_ours')
+            if not staged_on_device(a.adb, serial):
+                result['n3'].update(reason='nothing_staged', contract_note=CONTRACT_NOTE)
+                result.update(code='refused',
+                              text='nothing to resume: no Try payload is staged under /data/local/tmp on the N3 (it '
+                                   'was deleted by end, or never started). Run try first. Nothing was changed. '
+                                   + CONTRACT_NOTE)
+                return finish(3)
+            start_engine(run, a.adb, serial, out_dir)
             st2 = read_state(a.adb, serial)
-            running = st2['running']
-            result.update(ok=running, code='done' if running else 'failed', state=st2['state'],
-                          session=st2['session'], stock_now=False, needs_power_cycle=True, was_running=False)
-            result['n3'].update(ready=True, reason='ok')
-            result['text'] = ('Analog resumed: open Switch Aircraft -> Analog FPV. Switch the goggles off, or run end, '
-                              'for 100%% stock DJI.' if running else
-                              'the volatile daemon did not come up on resume; see the run log.')
-            return finish(0 if running else 1)
+            daemon_up, ui_up = st2['ours']['daemon'], st2['ours']['ui']
+            result.update(ok=daemon_up, code='done' if daemon_up else 'failed', state=st2['state'],
+                          session=st2['session'], ours=st2['ours'], stock_now=False,
+                          needs_power_cycle=st2['running'], was_running=False)
+            result['n3'].update(ready=True, reason='ok' if daemon_up else 'daemon_not_up', ui_preloaded=ui_up,
+                                contract_note=CONTRACT_NOTE)
+            result['text'] = (('Analog resumed from the staged payload: open Switch Aircraft -> Analog FPV. Switch the '
+                               'goggles off, or run end, for 100%% stock DJI. ' + CONTRACT_NOTE) if daemon_up else
+                              'the daemon did not come up on resume; see the run log. ' + CONTRACT_NOTE)
+            return finish(0 if daemon_up else 1)
 
-        # --- pause: stop a running Analog now, keep the payload staged, touch no boot/install ---
+        # --- pause: stop a running Analog now, keep the staged payload, touch no boot/install ---
         if verb == 'pause':
-            was = st['running']
+            was = st['ours']['any']
+            if not was and not staged_on_device(a.adb, serial):
+                result['n3'].update(reason='nothing_staged', contract_note=CONTRACT_NOTE)
+                result.update(code='refused',
+                              text='nothing to pause: no Try is running and none is staged under /data/local/tmp on '
+                                   'the N3. Run try first. Nothing was changed. ' + CONTRACT_NOTE)
+                return finish(3)
             if was:
-                stop_radio_ui(run, a.adb, serial)
+                stop_radio_ui(run, a.adb, serial)           # reverts even if only the UI/radio (not the daemon) is live
             st2 = read_state(a.adb, serial)
-            result.update(ok=True, code='done', state=st2['state'], session=st2['session'], was_running=was,
-                          mode_kept=True, stock_now=(st2['state'] == 'not_installed'),
+            result.update(ok=True, code='done', state=st2['state'], session=st2['session'], ours=st2['ours'],
+                          was_running=was, mode_kept=True, stock_now=(not st2['ours']['any'] and not st2['foreign']),
                           needs_power_cycle=False)
-            result['n3'].update(ready=not payload_ready(), reason='ok')
-            result['text'] = ('Paused: the radio is reverted to stock DJI O4 and the stock UI restored, so the PC '
-                              'screen can use the goggles. The Try payload stays staged - run resume to start Analog '
-                              'again. No boot setting or install was changed.' if was else
-                              'Nothing of ours was running; the radio and UI are stock. The PC screen can use the '
-                              'goggles. Run resume (payload permitting) to start Analog.')
+            result['n3'].update(ready=not payload_ready(), reason='ok', contract_note=CONTRACT_NOTE)
+            result['text'] = (('Paused: the radio is reverted to stock DJI O4 and the stock UI restored, so the PC '
+                               'screen can use the goggles. The Try payload stays staged - run resume to start Analog '
+                               'again. No boot setting or install was changed. ' + CONTRACT_NOTE) if was else
+                              ('Nothing of ours was running; the radio and UI are stock. The payload is staged - run '
+                               'resume to start Analog. ' + CONTRACT_NOTE))
             return finish(0)
 
-        # --- end: stop the Temporary, revert the radio, delete the RAM payload ---
+        # --- end: stop the Temporary, revert the radio, delete the payload ---
         if verb == 'end':
-            was = st['running']
+            was = st['ours']['any']
             if was:
                 stop_radio_ui(run, a.adb, serial)
             remove_try_payload(run, a.adb, serial)
             st2 = read_state(a.adb, serial)
-            result.update(ok=True, code='done', state=st2['state'], session=st2['session'], was_running=was,
-                          stock_now=(st2['state'] == 'not_installed'),
+            result.update(ok=True, code='done', state=st2['state'], session=st2['session'], ours=st2['ours'],
+                          was_running=was, stock_now=(not st2['ours']['any'] and not st2['foreign']),
                           needs_power_cycle=(st2['state'] == 'temporary_until_power_off'))
             result['n3'].update(ready=not payload_ready(), reason='ok')
-            result['text'] = ('Stopped: the radio is reverted to stock DJI O4, the stock UI restored, and the RAM Try '
+            result['text'] = ('Stopped: the radio is reverted to stock DJI O4, the stock UI restored, and the Try '
                               'payload deleted from /data/local/tmp. Switch the goggles off to be fully certain '
                               'nothing of ours is left.' if was else
-                              'Nothing of ours was running; the RAM Try payload under /data/local/tmp is deleted. The '
+                              'Nothing of ours was running; the Try payload under /data/local/tmp is deleted. The '
                               'radio and UI are stock.')
             return finish(0)
         raise Refused('unhandled verb %s' % verb)      # unreachable (ALL_VERBS guard)
+    except Deadline as e:
+        result.update(code='failed', text='%s; the goggles were left as they are - switch them off to be safe.' % e,
+                      needs_power_cycle=True)
+        result['n3']['reason'] = 'timed_out'
+        run.say('DEADLINE: %s' % e)
+        return finish(1)
     except Refused as e:
         result.update(code=e.code, text=str(e))
         if e.reason:
@@ -646,6 +799,7 @@ def main(argv=None):
         run.say('FAILED: %s' % result['text'])
         return finish(1)
     finally:
+        _DEADLINE = None
         if have_lock:
             free_lock(lock)
 

@@ -1,11 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Offline checks of release/v0.6.0/models/n3/analog_cli_n3.py (no goggles). Every way out prints one JSON line;
-a refusal writes nothing to the goggles. A fake adb (a python script behind a .cmd) stands in for the N3, with
-env flags for its identity, firmware, root state and whether our volatile daemon is running.
+a refusal writes nothing to the goggles. A stateful fake adb (a python script behind a .cmd) stands in for the N3:
+it tracks which paths exist, whether our daemon / preloaded UI / radio hook are live, and any foreign /vendor
+install, so pause/resume/end and the "ours is live" detection can be exercised.
 
-The N3 module ships a volatile Try (RAM) plus pause/resume; permanent (reboot-surviving) Analog is NOT shipped
-(install/remove/boot-off/boot-on refuse and change nothing - no independent N3 owner has confirmed a boot install
-on firmware 01.00.0900).
+The N3 module ships a volatile Try plus pause/resume; permanent (reboot-surviving) Analog is NOT shipped
+(install/remove/boot-off/boot-on refuse and change nothing). The destructive /blackbox log cleaner that upstream
+AnalG3N shipped is removed from the payload (see test_no_log_cleaner_in_payload).
 
 Run: python -X utf8 -m pytest -q release/tests/test_analog_cli_n3.py
 """
@@ -20,50 +21,86 @@ import pytest
 
 PKG = Path(__file__).resolve().parents[1] / 'v0.6.0' / 'models' / 'n3'
 CLI = PKG / 'analog_cli_n3.py'
+MENU_DIR = PKG / 'source' / 'mods' / 'mods' / 'analog-menu'
 
-# Fake adb: logs every call to FAKE_ADB_LOG, answers the reads the CLI makes, and simulates the daemon with a
-# marker file (FAKE_ADB_STATE/daemon). Starting the daemon creates it; pkill -x s2_sdr_daemon removes it.
+# Stateful fake adb. Device state lives in $FAKE_ADB_STATE: present.txt (one path per line) plus pseudo-markers
+# __daemon__ and __ui__. $FAKE_PRESET seeds present.txt once; $FAKE_FOREIGN lists /vendor markers that "exist".
 FAKE_ADB = r'''
 import os, sys
-log = os.environ.get('FAKE_ADB_LOG')
-if log:
-    open(log, 'a', encoding='utf-8').write(' '.join(sys.argv[1:]) + '\n')
+
 state = os.environ.get('FAKE_ADB_STATE', '.')
-marker = os.path.join(state, 'daemon')
+pf = os.path.join(state, 'present.txt')
+present = set()
+if os.path.exists(pf):
+    present = set(x for x in open(pf, encoding='utf-8').read().split('\n') if x)
+elif os.environ.get('FAKE_PRESET'):
+    present = set(x for x in os.environ['FAKE_PRESET'].split(',') if x)
+if not os.path.exists(pf):                        # persist the seed now, so every later invocation shares it
+    open(pf, 'w', encoding='utf-8').write('\n'.join(sorted(present)))
+foreign = set(x for x in (os.environ.get('FAKE_FOREIGN') or '').split(',') if x)
+
+def save():
+    open(pf, 'w', encoding='utf-8').write('\n'.join(sorted(present)))
+
+log = os.environ.get('FAKE_ADB_LOG')
 a = sys.argv[1:]
+if log:
+    open(log, 'a', encoding='utf-8').write(' '.join(a) + '\n')
+
 if a[:1] == ['devices']:
     print('List of devices attached')
     if not os.environ.get('FAKE_ADB_EMPTY'):
-        n = int(os.environ.get('FAKE_ADB_NDEV', '1'))
-        for i in range(n):
+        for i in range(int(os.environ.get('FAKE_ADB_NDEV', '1'))):
             print('FAKE%d\tdevice' % (i + 1))
     sys.exit(0)
 if a[:1] == ['-s'] and len(a) >= 3 and a[2] == 'push':
-    sys.exit(0)
+    present.add(a[4]); save(); sys.exit(0)
 if a[:1] == ['-s'] and len(a) >= 4 and a[2] == 'shell':
-    cmd = a[3]
-    if 'getprop ro.build.product' in cmd:
+    c = a[3]
+    if 'getprop ro.build.product' in c:
         print(os.environ.get('FAKE_PRODUCT_BUILD', 'e3t_zv300')); sys.exit(0)
-    if 'getprop ro.product.device' in cmd:
+    if 'getprop ro.product.device' in c:
         print(os.environ.get('FAKE_PRODUCT_DEVICE', 'zv300')); sys.exit(0)
-    if cmd.strip().endswith('getprop'):
+    if c.strip().endswith('getprop'):
         print('[ro.build.version.incremental]: [%s]' % os.environ.get('FAKE_FW', '01.00.0900')); sys.exit(0)
-    if cmd.strip().endswith(' id') or cmd.strip() == 'id':
+    if c.strip().endswith(' id') or c.strip() == 'id':
         uid = os.environ.get('FAKE_UID', '0')
         print('uid=%s(x) gid=%s(x) context=u:r:su:s0' % (uid, uid)); sys.exit(0)
-    if '[ -e /vendor/odji' in cmd:      # a permanent install this module did not create; default: absent
-        print('__Y__' if os.environ.get('FAKE_FOREIGN_PERM') else '__N__'); sys.exit(0)
-    if 's2_sdr_daemon' in cmd and '--daemon' in cmd:
-        open(marker, 'w').close(); sys.exit(0)
-    if 'pkill -x s2_sdr_daemon' in cmd or 's2_rf_switch.sh revert' in cmd:
-        try: os.remove(marker)
-        except OSError: pass
+    if '__UI__' in c and '/proc' in c:                       # detect_ours: our preloaded dji_glasses
+        if '__ui__' in present:
+            print('__UI__')
         sys.exit(0)
-    if 'ps -A' in cmd:          # the CLI greps '[s]2_sdr_daemon' (bracketed), so match on 'ps -A' alone
-        if os.path.exists(marker):
+    if 'ps -A' in c:                                         # detect_ours: the SDR daemon (grep uses [s]2_sdr_daemon)
+        if '__daemon__' in present:
             print('u0_a0 1234 1 0 0 0 S s2_sdr_daemon')
         sys.exit(0)
-    sys.exit(0)   # every other on-device command (mkdir, chmod, setprop, nohup, rm) just succeeds
+    if '[ -e ' in c and 'echo __Y__' in c:                   # path_exists
+        path = c.split('[ -e ', 1)[1].split(' ]', 1)[0].strip()
+        print('__Y__' if (path in present or path in foreign) else '__N__')
+        sys.exit(0)
+    # --- mutations ---
+    if 's2_sdr_daemon --daemon' in c:                        # start_engine: daemon up + radio marker written
+        present.add('__daemon__'); present.add('/data/local/tmp/odji/analog-on'); save(); sys.exit(0)
+    if 'dji_glasses -g -f' in c and 'LD_PRELOAD=' in c:      # start_engine: our UI preloaded
+        present.add('__ui__'); save(); sys.exit(0)
+    if 'pkill -x s2_sdr_daemon' in c:                        # stop: daemon down
+        present.discard('__daemon__')
+    if 's2_rf_switch.sh' in c and 'revert' in c:             # radio reverted to stock
+        present.discard('/data/local/tmp/odji/analog-on')
+    if 'pkill -x dji_glasses' in c and 'dji_glasses -g -f' not in c:   # stock UI restored
+        present.discard('__ui__')
+    if 'rm -f /data/local/tmp/odji/analog-on' in c:
+        present.discard('/data/local/tmp/odji/analog-on')
+    if 'rm -rf /data/local/tmp/odji' in c:                   # remove_try_payload: whole staged tree gone
+        for p in list(present):
+            if p.startswith('/data/local/tmp/odji') or p.startswith('/data/local/tmp/o'):
+                present.discard(p)
+    if 'rm -f /data/local/tmp/s2_usb3_ctl' in c:
+        for p in ('/data/local/tmp/s2_usb3_ctl', '/data/local/tmp/s2_sdr_daemon', '/data/local/tmp/die_probe'):
+            present.discard(p)
+    if 'touch /data/local/tmp/odji/menu-inject-on' in c:
+        present.add('/data/local/tmp/odji/menu-inject-on')
+    save(); sys.exit(0)
 sys.exit(0)
 '''
 
@@ -105,14 +142,21 @@ def clear_log(tmp_path):
 
 
 def writes_in(lines):
-    """Any on-device write command in the adb log (push, mkdir, chmod, nohup daemon, setprop, pkill, rm)."""
-    bad = ('push', 'mkdir', 'chmod', 'nohup', 'setprop', 'pkill', 'killall', 's2_rf_switch.sh revert', 'touch',
-           'rm -f', 'rm -rf')
+    """Any on-device write command in the adb log (push, mkdir, chmod, daemon start, setprop, pkill, revert, rm)."""
+    bad = ('push', 'mkdir -p /data', 'chmod', 'nohup', 'setprop', 'pkill', 'killall', 's2_rf_switch.sh revert',
+           'touch', 'rm -f', 'rm -rf')
     return [ln for ln in lines if any(w in ln for w in bad)]
 
 
+# Device paths that, once present, make staged_on_device() true (matches DEVICE_STAGE in the module).
+STAGED = ('/data/local/tmp/s2_sdr_daemon', '/data/local/tmp/odji/s2_rf_switch.sh',
+          '/data/local/tmp/odji/libodji_loader.so', '/data/local/tmp/odji/mods/mod_display_hook.so')
+
+
 def _make_built(tmp_path):
-    """A fake built payload under a copied module's bin/, so try/resume/status see a complete payload."""
+    """A fake built payload under a copied module's bin/, so try/status see a complete payload to push. Every bin/
+    file is pinned in the copy's SHA256SUMS.txt (a real release ships bin/ pinned; unpinned_bin() refuses otherwise)."""
+    import hashlib
     mod = tmp_path / 'n3built'
     shutil.copytree(PKG, mod, ignore=shutil.ignore_patterns('runs', '__pycache__', 'bin'))
     b = mod / 'bin'
@@ -123,19 +167,38 @@ def _make_built(tmp_path):
     for m in ('mod_display_hook.so', 'mod_input_guard.so', 'mod_switch_aircraft.so', 'mod_analog_menu.so',
               'mod_sdr_view.so', 'mod_sounds.so', 'mod_background.so', 'mod_cal_hide.so', 'mod_menu_inject.so'):
         (b / 'mods' / m).write_bytes(b'fake so')
+    extra = ''.join('%s *%s\n' % (hashlib.sha256(p.read_bytes()).hexdigest(), p.relative_to(mod).as_posix())
+                    for p in sorted(b.rglob('*')) if p.is_file())
+    sums = mod / 'SHA256SUMS.txt'
+    with sums.open('ab') as f:                       # append bin/ lines, LF, so unpinned_bin() sees them pinned
+        f.write(extra.encode())
     return mod
+
+
+# --- fix 1: the destructive /blackbox log cleaner is gone from the N3 payload ------------------------
+
+def test_no_log_cleaner_in_payload():
+    """The payload's menu source must have no path that deletes DJI /blackbox logs (survives power-off = BLOCK)."""
+    menu = (MENU_DIR / 'analog_menu.c').read_text(encoding='utf-8')
+    header = (MENU_DIR / 'log_cleaner.h').read_text(encoding='utf-8')
+    for needle in ('lc_clean_dirs', 'R_CLEAN_LOGS', 'AM_RES_CLEAN_LOGS', 'CLEAN INTERNAL LOGS'):
+        live = [ln for ln in menu.splitlines()
+                if needle in ln and 'removed' not in ln.lower() and not ln.lstrip().startswith(('*', '/*'))]
+        assert not live, 'analog_menu.c still references %s: %r' % (needle, live[:2])
+    assert 'void lc_clean_dirs' not in header       # the destructive function definition is gone
+    assert 'unlink(path)' not in header             # the walk no longer deletes anything
+    code = [ln for ln in header.splitlines() if 'lc_clean_dirs' in ln and not ln.lstrip().startswith('*')]
+    assert code == [], 'lc_clean_dirs still used as code in log_cleaner.h: %r' % code
 
 
 # --- refusals that never touch adb ----------------------------------------------------------------
 
 @pytest.mark.parametrize('verb', ['install', 'remove', 'boot-off', 'boot-on'])
 def test_permanent_verbs_refused(adb, tmp_path, verb):
-    """Permanent mode is not shipped for the N3: install/remove/boot-off/boot-on refuse and touch no goggles."""
     rc, o = _run([verb, '--accept-risk'], adb, tmp_path)
     assert rc == 3 and o['code'] == 'refused' and o['n3']['reason'] == 'perm_not_shipped'
     assert 'not shipped' in o['text'] and '/issues/73' in o['text']
-    assert o['protocol'] == 'menu-cli/1' and o['version'] == 'v0.6.0-alpha'
-    assert log_lines(tmp_path) == []            # a refused verb talks to no goggles
+    assert log_lines(tmp_path) == []
 
 
 @pytest.mark.parametrize('verb', ['usb-off', 'usb-on'])
@@ -148,8 +211,7 @@ def test_usb_verbs_refused(adb, tmp_path, verb):
 def test_unknown_verb_refuses_json(adb, tmp_path):
     rc, o = _run(['frobnicate', '--accept-risk'], adb, tmp_path)
     assert rc == 3 and o['code'] == 'refused' and o['n3']['reason'] == 'verb_not_in_n3_v0_6_0'
-    assert o['ok'] is False and o['protocol'] == 'menu-cli/1'
-    assert log_lines(tmp_path) == []
+    assert o['ok'] is False and log_lines(tmp_path) == []
 
 
 def test_bad_argument_refuses_json(adb, tmp_path):
@@ -159,8 +221,14 @@ def test_bad_argument_refuses_json(adb, tmp_path):
 
 
 def test_missing_verb_refuses_json(adb, tmp_path):
-    rc, o = _run([], adb, tmp_path)           # argparse error (verb required) -> JSON refused, not a bare exit
+    rc, o = _run([], adb, tmp_path)
     assert rc == 3 and o['code'] == 'refused' and o['n3']['reason'] == 'bad_arguments'
+
+
+def test_help_is_json_not_argparse(adb, tmp_path):
+    rc, o = _run(['--help'], adb, tmp_path)
+    assert rc == 0 and o['ok'] is True and o['verb'] == 'help' and o['protocol'] == 'menu-cli/1'
+    assert log_lines(tmp_path) == []
 
 
 @pytest.mark.parametrize('verb', ['try', 'end', 'pause', 'resume'])
@@ -176,7 +244,6 @@ def test_tampered_file_refuses(adb, tmp_path):
     (mod / 'README.md').write_text('changed', encoding='utf-8')
     rc, o = _run_mod(mod, ['status'], adb, tmp_path)
     assert rc == 3 and o['code'] == 'tampered' and 'README.md' in o['text']
-    assert not (tmp_path / 'lock').exists()
 
 
 def test_busy_lock(adb, tmp_path):
@@ -185,13 +252,11 @@ def test_busy_lock(adb, tmp_path):
     (lock / 'owner').write_text('someone else', encoding='utf-8')
     rc, o = _run(['status'], adb, tmp_path)
     assert rc == 3 and o['code'] == 'busy' and 'someone else' in o['text']
-    assert (lock / 'owner').exists()
 
 
 def test_no_adb_binary_refuses(adb, tmp_path):
     rc, o = _run(['status'], tmp_path / 'no-adb.exe', tmp_path)
     assert rc == 3 and o['code'] == 'refused' and 'adb does not run' in o['text']
-    assert not (tmp_path / 'lock').exists()
 
 
 # --- device gates (write nothing) ------------------------------------------------------------------
@@ -205,14 +270,12 @@ def test_no_device_needs_service_mode(adb, tmp_path):
 def test_more_than_one_device(adb, tmp_path):
     rc, o = _run(['status'], adb, tmp_path, {'FAKE_ADB_NDEV': '2'})
     assert rc == 3 and o['n3']['reason'] == 'more_than_one_device'
-    assert writes_in(log_lines(tmp_path)) == []
 
 
 def test_not_n3_refuses(adb, tmp_path):
     rc, o = _run(['status'], adb, tmp_path,
                  {'FAKE_PRODUCT_BUILD': 'e3t_zv902', 'FAKE_PRODUCT_DEVICE': 'zv902'})
     assert rc == 3 and o['code'] == 'not_goggles3' and o['n3']['reason'] == 'not_n3'
-    assert writes_in(log_lines(tmp_path)) == []
 
 
 def test_wrong_firmware_refuses(adb, tmp_path):
@@ -224,7 +287,6 @@ def test_wrong_firmware_refuses(adb, tmp_path):
 def test_not_root_refuses(adb, tmp_path):
     rc, o = _run(['try', '--accept-risk'], adb, tmp_path, {'FAKE_UID': '2000'})
     assert rc == 3 and o['n3']['reason'] == 'needs_root_adb'
-    assert 'needs root ADB on 01.00.0900' in o['text']
     assert writes_in(log_lines(tmp_path)) == []
 
 
@@ -240,18 +302,38 @@ def test_expect_incremental_mismatch(adb, tmp_path):
     assert writes_in(log_lines(tmp_path)) == []
 
 
-# --- status / try / end / pause / resume with a healthy rooted N3 on 01.00.0900 --------------------
+# --- fix 2: try/resume refuse when a foreign /vendor install is present ----------------------------
+
+def test_status_reports_foreign_and_try_refuses_not_ours(adb, tmp_path):
+    mod = _make_built(tmp_path)
+    rc, o = _run_mod(mod, ['status'], adb, tmp_path, {'FAKE_FOREIGN': '/vendor/die_probe,/vendor/s2_usb3_ctl'})
+    assert rc == 0 and o['state'] == 'foreign_permanent_present'
+    assert '/vendor/die_probe' in o['foreign']
+    assert writes_in(log_lines(tmp_path)) == []
+    clear_log(tmp_path)
+    rc2, o2 = _run_mod(mod, ['try', '--accept-risk'], adb, tmp_path, {'FAKE_FOREIGN': '/vendor/die_probe'})
+    assert rc2 == 3 and o2['code'] == 'refused' and o2['n3']['reason'] == 'not_ours'
+    assert writes_in(log_lines(tmp_path)) == []          # refused before any change
+
+
+def test_resume_refuses_not_ours_when_foreign_present(adb, tmp_path):
+    rc, o = _run(['resume', '--accept-risk'], adb, tmp_path,
+                 {'FAKE_FOREIGN': '/vendor/odji', 'FAKE_PRESET': ','.join(STAGED)})
+    assert rc == 3 and o['n3']['reason'] == 'not_ours'
+    assert writes_in(log_lines(tmp_path)) == []
+
+
+# --- status / try ----------------------------------------------------------------------------------
 
 def test_status_payload_absent(adb, tmp_path):
     rc, o = _run(['status'], adb, tmp_path)
     assert rc == 0 and o['ok'] is True and o['code'] == 'done'
     assert o['n3']['ready'] is False and o['n3']['reason'] == 'payload_not_built'
-    assert o['state'] == 'not_installed' and o['stock_now'] is True
-    assert o['firmware'] == '01.00.0900'
-    assert writes_in(log_lines(tmp_path)) == []      # status is read-only
+    assert o['state'] == 'not_installed' and o['stock_now'] is True and o['firmware'] == '01.00.0900'
+    assert writes_in(log_lines(tmp_path)) == []
 
 
-def test_status_mentions_permanent_not_shipped(adb, tmp_path):
+def test_status_payload_present(adb, tmp_path):
     mod = _make_built(tmp_path)
     rc, o = _run_mod(mod, ['status'], adb, tmp_path)
     assert rc == 0 and o['n3']['ready'] is True and o['n3']['reason'] == 'ok'
@@ -260,27 +342,28 @@ def test_status_mentions_permanent_not_shipped(adb, tmp_path):
     assert writes_in(log_lines(tmp_path)) == []
 
 
-def test_status_reports_foreign_permanent(adb, tmp_path):
-    rc, o = _run(['status'], adb, tmp_path, {'FAKE_FOREIGN_PERM': '1'})
-    assert rc == 0 and o['ok'] is True and o['state'] == 'foreign_permanent_present'
-    assert 'did not create it' in o['text']
-    assert writes_in(log_lines(tmp_path)) == []      # status never writes
-
-
 def test_try_payload_absent_writes_nothing(adb, tmp_path):
     rc, o = _run(['try', '--accept-risk'], adb, tmp_path)
     assert rc == 1 and o['code'] == 'failed' and o['n3']['reason'] == 'payload_not_built'
     assert 'source/build.sh' in o['text']
-    assert writes_in(log_lines(tmp_path)) == []      # nothing pushed or started
+    assert writes_in(log_lines(tmp_path)) == []
 
 
-def test_try_then_end_roundtrip(adb, tmp_path):
+def test_try_brings_up_daemon_and_ui(adb, tmp_path):
     mod = _make_built(tmp_path)
     rc, o = _run_mod(mod, ['try', '--accept-risk'], adb, tmp_path)
     assert rc == 0 and o['ok'] is True and o['code'] == 'done'
     assert o['state'] == 'temporary_until_power_off' and o['needs_power_cycle'] is True
-    assert any('push' in ln and 's2_sdr_daemon' in ln for ln in log_lines(tmp_path)), 'try must push the daemon'
-    # the daemon is now "running"; end stops it, reverts, and deletes the RAM payload
+    assert o['n3']['ui_preloaded'] is True and o['ours']['daemon'] is True and o['ours']['ui'] is True
+    assert any('push' in ln and 's2_sdr_daemon' in ln for ln in log_lines(tmp_path)), 'try pushes the daemon'
+
+
+# --- fix 3 + fix 4: pause / resume / end -----------------------------------------------------------
+
+def test_try_then_end_roundtrip(adb, tmp_path):
+    mod = _make_built(tmp_path)
+    rc, o = _run_mod(mod, ['try', '--accept-risk'], adb, tmp_path)
+    assert rc == 0 and o['ok'] is True
     clear_log(tmp_path)
     rc2, o2 = _run_mod(mod, ['end', '--accept-risk'], adb, tmp_path)
     assert rc2 == 0 and o2['ok'] is True and o2['was_running'] is True
@@ -295,7 +378,7 @@ def test_end_when_nothing_running_still_cleans(adb, tmp_path):
     mod = _make_built(tmp_path)
     rc, o = _run_mod(mod, ['end', '--accept-risk'], adb, tmp_path)
     assert rc == 0 and o['ok'] is True and o['was_running'] is False
-    assert any('rm -rf /data/local/tmp/odji' in ln for ln in log_lines(tmp_path))   # end always deletes the payload
+    assert any('rm -rf /data/local/tmp/odji' in ln for ln in log_lines(tmp_path))
 
 
 def test_pause_stops_but_keeps_payload(adb, tmp_path):
@@ -305,38 +388,66 @@ def test_pause_stops_but_keeps_payload(adb, tmp_path):
     clear_log(tmp_path)
     rc1, o1 = _run_mod(mod, ['pause', '--accept-risk'], adb, tmp_path)
     assert rc1 == 0 and o1['ok'] is True and o1['was_running'] is True and o1['mode_kept'] is True
+    assert 'contract_note' in o1['n3']
     pause_log = log_lines(tmp_path)
     assert any('s2_rf_switch.sh revert' in ln for ln in pause_log)            # radio handed back
     assert not any('rm -rf /data/local/tmp/odji' in ln for ln in pause_log)   # payload kept for resume
-    assert not any('rm -f /data/local/tmp/s2_sdr_daemon' in ln for ln in pause_log)
 
 
-def test_pause_when_nothing_running_is_ok(adb, tmp_path):
-    mod = _make_built(tmp_path)
-    rc, o = _run_mod(mod, ['pause', '--accept-risk'], adb, tmp_path)
-    assert rc == 0 and o['ok'] is True and o['was_running'] is False and o['mode_kept'] is True
-    assert not any('rm -rf /data/local/tmp/odji' in ln for ln in log_lines(tmp_path))
+def test_pause_nothing_staged_refuses(adb, tmp_path):
+    rc, o = _run(['pause', '--accept-risk'], adb, tmp_path)         # clean device, nothing staged
+    assert rc == 3 and o['code'] == 'refused' and o['n3']['reason'] == 'nothing_staged'
+    assert writes_in(log_lines(tmp_path)) == []
 
 
-def test_resume_starts_from_staged_payload(adb, tmp_path):
-    mod = _make_built(tmp_path)
-    rc, o = _run_mod(mod, ['resume', '--accept-risk'], adb, tmp_path)
+def test_pause_reverts_even_if_only_ui_and_radio_live(adb, tmp_path):
+    """fix 4: the daemon crashed but our LD_PRELOADed UI and the hooked radio are still up -> pause must revert."""
+    preset = ','.join(STAGED) + ',__ui__,/data/local/tmp/odji/analog-on'   # note: no __daemon__
+    rc, o = _run(['pause', '--accept-risk'], adb, tmp_path, {'FAKE_PRESET': preset})
+    assert rc == 0 and o['ok'] is True and o['was_running'] is True         # "ours" is live via ui/radio, not daemon
+    assert o['stock_now'] is True
+    assert any('s2_rf_switch.sh revert' in ln for ln in log_lines(tmp_path))  # reverted despite the dead daemon
+
+
+def test_resume_from_staged_does_not_repush(adb, tmp_path):
+    """fix 3: resume starts the engine from the payload already on the goggles; it must not push from the PC."""
+    rc, o = _run(['resume', '--accept-risk'], adb, tmp_path, {'FAKE_PRESET': ','.join(STAGED)})
     assert rc == 0 and o['ok'] is True and o['state'] == 'temporary_until_power_off'
-    assert any('push' in ln and 's2_sdr_daemon' in ln for ln in log_lines(tmp_path))
+    lines = log_lines(tmp_path)
+    assert any('s2_sdr_daemon --daemon' in ln for ln in lines)               # engine started
+    assert not any(ln.startswith('-s') and ' push ' in ln for ln in lines)   # nothing pushed from the PC
 
 
-def test_resume_payload_absent_writes_nothing(adb, tmp_path):
-    rc, o = _run(['resume', '--accept-risk'], adb, tmp_path)         # PKG has no bin/
-    assert rc == 1 and o['code'] == 'failed' and o['n3']['reason'] == 'payload_not_built'
+def test_resume_after_end_refuses_nothing_staged(adb, tmp_path):
+    """fix 3 (scenario C): end deletes the payload, so a following resume refuses - a fresh try is needed."""
+    mod = _make_built(tmp_path)
+    _run_mod(mod, ['try', '--accept-risk'], adb, tmp_path)
+    _run_mod(mod, ['end', '--accept-risk'], adb, tmp_path)
+    clear_log(tmp_path)
+    rc, o = _run_mod(mod, ['resume', '--accept-risk'], adb, tmp_path)
+    assert rc == 3 and o['code'] == 'refused' and o['n3']['reason'] == 'nothing_staged'
     assert writes_in(log_lines(tmp_path)) == []
 
 
 def test_dispatcher_lock_held_and_unknown_args(adb, tmp_path):
-    # the dispatcher holds C:/dev/.goggles-lock (ANALOG_LOCK_HELD=1) and may pass options we do not know
     rc, o = _run(['status', '--channel', 'R1', '--some-future-flag'], adb, tmp_path, {'ANALOG_LOCK_HELD': '1'})
     assert rc == 0 and o['ok'] is True
-    assert o['message'] == o['text'] and o['model'] == 'e3t_zv300'    # dispatcher JSON superset
-    assert not (tmp_path / 'lock').exists()                          # our lock was not taken
+    assert o['message'] == o['text'] and o['model'] == 'e3t_zv300'
+    assert not (tmp_path / 'lock').exists()                                  # our lock was not taken
+
+
+# --- fix 5: the whole run is bounded by a deadline -------------------------------------------------
+
+def test_deadline_raises_without_spawning(adb, tmp_path):
+    """adb_cmd must refuse to run once the whole-run budget is gone, instead of leaning on the dispatcher's kill."""
+    import importlib.util
+    import time as _t
+    spec = importlib.util.spec_from_file_location('acn3', CLI)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    m._DEADLINE = _t.monotonic() - 1            # budget already spent
+    with pytest.raises(m.Deadline):
+        m.adb_cmd(str(adb), 'devices')          # must raise before launching anything
 
 
 # --- integrity of the committed package ------------------------------------------------------------

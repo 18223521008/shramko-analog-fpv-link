@@ -4,6 +4,16 @@
 
 See [`../findings/sdr/sparrow2-architecture.md`](../findings/sdr/sparrow2-architecture.md), [`../findings/sdr/rxdfe-and-iq-streaming.md`](../findings/sdr/rxdfe-and-iq-streaming.md), and [`../findings/sdr/analog-fm-cvbs-and-ui.md`](../findings/sdr/analog-fm-cvbs-and-ui.md) for the underlying reverse-engineering details.
 
+> **Scope of this package.** The table below is the upstream *component catalogue*; the Shramko N3 v0.6.0 package
+> vendors only the files actually present under `source/sdr/` (the authoritative list is `../../SHA256SUMS.txt`).
+> Catalogue entries that are **not** shipped here include the host-PC tools (`s2_ap_bringup.py`,
+> `sparrow2_lk_dump.py`, `iq_inspect.py`, `analog_matrix.sh`, `analog_ctl.sh`, `odji_analog_start.sh`), the
+> standalone AP agent (`s2_sdr_agent.c`/`s2_sdr.ld`), and - deliberately - the **reboot-persistent `/vendor/odji/`
+> boot trigger** (`odji_boot.c`/`.sh`, `odji_uninstall.sh`, `test_dlopen_gps.c`): permanent (boot-surviving) Analog
+> is **not** part of this release for the N3 (see `../../README.md`), so none of its boot files are vendored. The
+> `s2_rf_switch.sh` that *is* shipped stages the Sparrow2's own stock images into volatile radio RAM only and writes
+> no `/vendor`.
+
 ---
 
 ## Components

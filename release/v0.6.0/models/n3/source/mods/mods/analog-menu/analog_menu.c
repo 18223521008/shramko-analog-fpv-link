@@ -24,7 +24,7 @@
  *       DJI Menu Beeps, DJI Warning Tones, AnalG3N Menu Beeps, Silent Preset
  *   - O4 Camera Calibration live-view capsule hide (cal-hide.on -> mod_cal_hide.so)
  *   - Custom Home & Idle Wallpapers (bg.conf -> mod_background.so)
- *   - Built-in Safe Internal Diagnostic Log Cleaner (log_cleaner.h; never touches SD)
+ *   - Read-only internal diagnostic log size scanner (log_cleaner.h; destructive cleaner removed, Shramko N3 package)
  *   - Hot-reloadable themes including Night Green (phosphor green night palette)
  *
  * License: GPL-3.0-or-later; contains MIT code (c) 2026 LAP87 (OpenDJI), see LICENSE.MIT.
@@ -207,8 +207,7 @@ enum {
     AM_RES_THEME_PREV = 2, /* live theme preview while scrolling picker */
     AM_RES_APPLY      = 3, /* persist conf + optional backend/QoL sync */
     AM_RES_APPLY_CLOSE= 4, /* apply & close menu (e.g. exit analog) */
-    AM_RES_CLEAN_LOGS = 5, /* trigger safe internal log cleanup */
-    AM_RES_SCAN_LOGS  = 6, /* rescan internal log size */
+    AM_RES_SCAN_LOGS  = 6, /* rescan internal log size (read-only) */
     AM_RES_SOUND_PREV = 7  /* live audio sample while scrolling pack/volume */
 };
 
@@ -1100,7 +1099,7 @@ enum {
     /* Warnings & QoL */
     R_HIDE_CAL, R_STARTUP,
     /* System & Logs */
-    R_CLEAN_LOGS, R_STATS, R_DIAG, R_SD_SAFE_INFO, R_ABOUT
+    R_STATS, R_DIAG, R_SD_SAFE_INFO, R_ABOUT
 };
 
 /* Row kinds:
@@ -1137,7 +1136,7 @@ static const int AM_CAT_ROWS[AM_CAT_COUNT][20] = {
     { R_DJI_BEEPS, R_DJI_WARNS, R_ODJI_BEEPS, R_VOL_SLIDER, R_SOUND_PACK, R_SILENT_PRESET, -1 },
     { R_THEME, R_NIGHT_STOCK, R_MENU_SIDE, R_HOME_BG, R_IDLE_BG, R_BRIGHT, -1 },
     { R_HIDE_CAL, R_STARTUP, -1 },
-    { R_CLEAN_LOGS, R_STATS, R_DIAG, R_SD_SAFE_INFO, R_ABOUT, -1 }
+    { R_STATS, R_DIAG, R_SD_SAFE_INFO, R_ABOUT, -1 }
 };
 
 static const char *const AM_HUD_FONT_SHORT[G3H_FONT_COUNT] = {
@@ -1212,7 +1211,6 @@ static am_row_meta_t am_row_meta(int id, const am_settings_t *s, const am_status
     case R_HIDE_CAL:      return (am_row_meta_t){ "O4 CAM CAL BANNER", AM_RK_CHOICE, 0 };
     case R_STARTUP:       return (am_row_meta_t){ "STARTUP MODE", AM_RK_TOGGLE, 0 };
 
-    case R_CLEAN_LOGS:    return (am_row_meta_t){ "CLEAN INTERNAL LOGS", AM_RK_ACTION, 0 };
     case R_STATS:         return (am_row_meta_t){ "LIVE STATS", AM_RK_ACTION, 0 };
     case R_DIAG:          return (am_row_meta_t){ "RECORD SIGNAL", AM_RK_ACTION, 0 };
     case R_SD_SAFE_INFO:  return (am_row_meta_t){ "SD CARD FOOTAGE", AM_RK_INFO, 0 };
@@ -1368,15 +1366,6 @@ static void am_row_value(int id, const am_settings_t *s, const am_status_t *st,
     case R_HIDE_CAL:      snprintf(buf, n, "%s", AM_CAL_MODE_NAMES[am_clampi(s->hide_cam_cal, 0, 2)]); return;
     case R_STARTUP:       snprintf(buf, n, "%s", s->startup ? "REMEMBER" : "DIGITAL"); return;
 
-    case R_CLEAN_LOGS:
-        if (!st->log_scanned) snprintf(buf, n, "CLEAN NOW");
-        else if (st->log_bytes == 0ULL) snprintf(buf, n, "0 MB (CLEAN)");
-        else {
-            char sz[24];
-            am_fmt_bytes(st->log_bytes, sz, sizeof sz);
-            snprintf(buf, n, "FREE %s", sz);
-        }
-        return;
     case R_STATS:         snprintf(buf, n, "SHOW"); return;
     case R_DIAG:          snprintf(buf, n, "SAVE 16 MB"); return;
     case R_SD_SAFE_INFO:  snprintf(buf, n, "NEVER TOUCHED"); return;
@@ -2786,9 +2775,6 @@ int am_input(am_ui_t *ui, am_settings_t *s, am_status_t *st, int key,
                 ui->dirty = 1; ui->qol_dirty = 1;
                 am_toast(ui, "UI BEEPS MUTED - WARNINGS KEPT");
                 return AM_RES_APPLY;
-            case R_CLEAN_LOGS:
-                am_toast(ui, "CLEANING INTERNAL LOGS...");
-                return AM_RES_CLEAN_LOGS;
             case R_STATS:
                 ui->stats = 1;
                 return AM_RES_NONE;
@@ -3259,31 +3245,18 @@ static void am_load_theme(int idx)
     g_theme_mtime = stat(path, &st) == 0 ? st.st_mtime : 0;
 }
 
+/* Read-only: count internal diagnostic log size for a display. Never deletes anything. */
 static void *am_log_job_thread(void *arg)
 {
-    int do_clean = (int)(intptr_t)arg;
-    lc_stats_t res;
-    if (do_clean) lc_clean_dirs(LC_DEFAULT_DIRS, &res);
-    else          lc_scan_dirs(LC_DEFAULT_DIRS, &res);
-
-    lc_stats_t after = res;
-    if (do_clean) lc_scan_dirs(LC_DEFAULT_DIRS, &after);
+    (void)arg;
+    lc_stats_t after;
+    lc_scan_dirs(LC_DEFAULT_DIRS, &after);
 
     pthread_mutex_lock(&g_state_mtx);
     g_st.log_files   = after.files;
     g_st.log_bytes   = after.bytes;
     g_st.log_scanned = 1;
-    if (do_clean) {
-        char sz[24], msg[80];
-        am_fmt_bytes(res.bytes, sz, sizeof sz);
-        if (res.files > 0)
-            snprintf(msg, sizeof msg, "FREED %s (%lu FILES) - SD SAFE", sz, res.files);
-        else
-            snprintf(msg, sizeof msg, "INTERNAL LOGS ALREADY CLEAN");
-        am_toast(&g_ui, msg);
-        am_log("log-clean: removed=%lu bytes=%llu remaining=%llu",
-               res.files, (unsigned long long)res.bytes, (unsigned long long)after.bytes);
-    } else {
+    {
         char sz[24], msg[80];
         am_fmt_bytes(after.bytes, sz, sizeof sz);
         snprintf(msg, sizeof msg, "INTERNAL LOGS: %s (%lu FILES)", sz, after.files);
@@ -3294,14 +3267,14 @@ static void *am_log_job_thread(void *arg)
     return NULL;
 }
 
-static void am_spawn_log_job(int do_clean)
+static void am_spawn_log_job(void)
 {
     pthread_t th;
     pthread_attr_t attr;
     pthread_attr_init(&attr);
     pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED);
-    if (pthread_create(&th, &attr, am_log_job_thread, (void *)(intptr_t)do_clean) != 0)
-        am_log("failed to spawn log job thread");
+    if (pthread_create(&th, &attr, am_log_job_thread, NULL) != 0)
+        am_log("failed to spawn log scan thread");
     pthread_attr_destroy(&attr);
 }
 
@@ -3348,10 +3321,8 @@ static void am_handle_result(int r)
             unlink(AM_FLAG_ON);
             am_log("apply -> close");
         }
-    } else if (r == AM_RES_CLEAN_LOGS) {
-        am_spawn_log_job(1);
     } else if (r == AM_RES_SCAN_LOGS) {
-        am_spawn_log_job(0);
+        am_spawn_log_job();
     }
 }
 

@@ -12,9 +12,12 @@ package; the maintainer's dispatcher (`release/v0.6.0/analog_cli.py`) routes eac
 
 ## What this module does
 
-- **Try, 100% volatile (RAM).** `try` deploys everything under `/data/local/tmp/odji/` and writes **no** `/vendor`
-  or `/system`. **Switching the goggles off and on always restores 100% stock DJI O4** - that is the rollback.
-  `end` stops it now, reverts the radio to stock, and **deletes the whole RAM payload** from `/data/local/tmp`.
+- **Try - nothing persistent, no `/vendor` or `/system` write.** `try` stages the payload under
+  `/data/local/tmp/odji/` and writes **no** `/vendor` or `/system`. The files sit on the goggles' `/data` flash and
+  **stay there across a power-cycle** - `/data/local/tmp` is not a RAM disk - but nothing launches them at boot, so
+  they are inert until the next `try`/`resume`. **Switching the goggles off and on always comes up as 100% stock DJI
+  O4** - that is the rollback (it clears the *running* Analog, not the files). `end` stops Analog now, reverts the
+  radio to stock, and **deletes the whole payload** from `/data/local/tmp`.
 - **`pause` / `resume`.** `pause` stops a running Analog now - the radio and screen go back to stock DJI O4, so the
   Shramko Goggles Link PC-screen path can use the goggles - while leaving the staged payload in place; it changes no
   boot setting and no install. `resume` starts Analog again from the staged payload.
@@ -62,8 +65,8 @@ take its own lock.
 
 ```
 python -X utf8 -I analog_cli_n3.py status                    read-only: what is on the N3, and if it is ready
-python -X utf8 -I analog_cli_n3.py try    --accept-risk       Temporary (RAM): ANALOG until power-off
-python -X utf8 -I analog_cli_n3.py end    --accept-risk       stop, revert the radio, delete the RAM payload
+python -X utf8 -I analog_cli_n3.py try    --accept-risk       Temporary: ANALOG runs until power-off (files on /data)
+python -X utf8 -I analog_cli_n3.py end    --accept-risk       stop, revert the radio, delete the staged payload
 python -X utf8 -I analog_cli_n3.py pause  --accept-risk       stop now, radio+screen back to DJI/PC, keep the payload
 python -X utf8 -I analog_cli_n3.py resume --accept-risk       start Analog again from the staged payload
 ```
@@ -76,9 +79,16 @@ Every verb but `status` needs `--accept-risk`. `install`/`remove`/`boot-off`/`bo
 ### What is on the goggles, and until when
 
 A `try`/`resume` session stages the daemon and mods under `/data/local/tmp/` (the three binaries, `/data/local/tmp/odji/`
-and `/data/local/tmp/o/`). They stay there **until `end`** (which deletes them) or until the goggles are switched
-off (RAM is cleared). `pause` deliberately leaves them staged so `resume` is quick. Nothing is ever written to
-`/vendor` or `/system`.
+and `/data/local/tmp/o/`). `/data/local/tmp` lives on the goggles' `/data` flash, **not** a RAM disk, so the files
+**survive a power-cycle**; they stay until `end` deletes them. A power-cycle clears only the *running* state - the
+daemon, the radio switch and the reloaded UI stop, the goggles boot 100% stock DJI O4, and nothing re-arms Analog
+until the next `try`/`resume`. `pause` deliberately leaves the payload staged so `resume` is quick. Nothing is ever
+written to `/vendor` or `/system`.
+
+If you record to the goggles' DVR while Analog is up, the clips are written to the SD card under
+`/sdcard/DCIM/AnalG3N/` (the daemon targets `/mnt/media_rw/sdcard0/DCIM/AnalG3N` or
+`/mnt/media_rw/emulated/DCIM/AnalG3N` where that is the SD mount). They are your footage, so **`end` does not delete
+them** - remove them yourself if you want the card clean.
 
 ## Building the payload from source
 
@@ -96,8 +106,11 @@ size cap and stops rather than ship a hook that does not fit. When `bin/` is abs
 
 `source/` holds the C we build, ported from:
 - **TamairNV/analog-n3** - GPL-3.0-or-later - the N3 port of AnalG3N (the live analog daemon, CVBS decoder, AP hook,
-  UI mods, volatile launcher). Base.
-- **LAP87/OpenDJI** - MIT - Sparrow2 SDR groundwork (the N3 shares the Sparrow2 radio with the Goggles 3).
+  UI mods, launcher). Base.
+- **LAP87/OpenDJI** - MIT - Sparrow2 SDR groundwork (the N3 shares the Sparrow2 radio with the Goggles 3); the odji
+  mod loader framework (`source/mods/loader/`, `api.h`) is MIT too.
+- **tchomes/HaloG3N** (codeberg.org) - GPL-3.0 - an AnalG3N fork; the version header and parts of the display-hook
+  timing and the sdr-view black-band detector are adapted from it (pinned in [`NOTICE.md`](NOTICE.md)).
 - **nitinbngowda/OpenN3Display** - GPL-3.0-or-later - N3 analog display/radio research, studied for the picture path
   (pinned in [`NOTICE.md`](NOTICE.md)); no code or binary of it is shipped here.
 
@@ -105,17 +118,21 @@ See [`NOTICE.md`](NOTICE.md). The module is distributed under GPL-3.0-or-later (
 AGPL-3.0 for conveying). We do **not** ship any third-party prebuilt binary and we do **not** ship DJI's binaries;
 `build.sh` makes the binaries from these sources.
 
-## Security (repo rule `.claude/rules/public-surface-security.md`)
+## Security
 
-- The payload is RAM-only; the rollback (power-cycle) is designed in and needs no file to restore. `end` also
-  deletes the payload.
+- The payload is non-persistent **in effect**, not in storage: it sits on `/data` flash, but nothing launches it at
+  boot, so a power-cycle brings the goggles up 100% stock with no file to restore. `end` deletes the payload outright.
 - **No persistent and no radio-firmware writes.** Nothing is written to `/vendor`, `/system`, the radio partitions,
   OTP or any bootloader; the radio switch stages the Sparrow2's own stock images into the radio's **volatile RAM**
   (the way DJI loads it every boot) and a power-cycle re-stages DJI stock.
 - **Permanent boot change is not shipped** (see above): we do not write an unverified `/vendor` change to users'
   goggles.
-- No remote control: the daemon opens no network port and executes nothing that arrives over the air; parameters
-  from the radio are treated as data.
+- No remote control over the air: the SDR daemon opens no network port and executes nothing that arrives from the
+  radio; parameters from the radio are treated as data. The one listener in the payload is the **opt-in** Live Screen
+  Mirror in the display-hook mod, bound to **loopback only** (`127.0.0.1:5900`): it is reachable solely from the
+  goggles themselves or through a deliberate `adb forward tcp:5900 tcp:5900`, is never exposed off-device, carries
+  **no authentication**, and serves only the screen image - so treat that `adb forward` as handing whoever holds the
+  USB/adb link the current screen. It stays idle unless a mirror client connects.
 - Binaries are built from the committed sources by `build.sh`, with the radio-hook ITCM/entry assertions; no
   third-party prebuilt binaries and no DJI binaries are shipped.
 - Every device path this module touches is a constant in the code, never read from the environment; the only

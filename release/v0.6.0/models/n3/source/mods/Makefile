@@ -1,11 +1,11 @@
 # odji-mods build — cross-compile loader + UI/SDR mods for aarch64 (the
 # goggles' CPU) against BIONIC (the device's libc).
 #
-# Preferred: `make docker` (no host toolchain needed; builds with the NDK in
-# Docker). A glibc cross gcc is NOT usable for device artifacts: its output
-# has DT_NEEDED "libc.so.6" + GLIBC_* symbol versions, which the Android
-# linker refuses to load.
-# Fallback:  `make CC=aarch64-linux-android28-clang` with the NDK on PATH.
+# Build:     `make CC=aarch64-linux-android28-clang` with the Android NDK (r27c)
+# on PATH. A glibc cross gcc is NOT usable for device artifacts: its output has
+# DT_NEEDED "libc.so.6" + GLIBC_* symbol versions, which the Android linker
+# refuses to load. The reference toolchain is the NDK clang used by
+# `source/build.sh` (the supported entry point for building the payload).
 # Check only:`make check-host` (host gcc -fsyntax-only; no cross compiler).
 
 CROSS   ?= aarch64-linux-android28-
@@ -30,7 +30,7 @@ MODS    := $(BUILD)/mod_menu_inject.so \
 
 BUILD_H := build_host
 
-.PHONY: all loader mods clean docker check-host test-host test-menu test-analog \
+.PHONY: all loader mods clean check-host test-host test-menu test-analog \
 	test-sdr-view test-input test-display-hook test-switch-aircraft \
 	test-sounds test-background test-cal-hide test-health
 
@@ -138,14 +138,6 @@ test-health:
 	sh loader/test_host.sh
 	python3 host/test_field_health.py
 	python3 host/mod_toggle.py --self-test
-
-# Docker cross-build: image contains the NDK r27c aarch64 toolchain.
-docker:
-	docker build -t opendji-mods-builder -f Dockerfile .
-	@mkdir -p $(BUILD)
-	docker run --rm -v "$(CURDIR)/$(BUILD)":/out opendji-mods-builder \
-	    sh -c "cp /src/build/*.so /out/"
-	@echo "artifacts in $(BUILD)/ (verify: file $(BUILD)/*.so => ARM aarch64)"
 
 clean:
 	rm -rf $(BUILD) $(BUILD_H)
