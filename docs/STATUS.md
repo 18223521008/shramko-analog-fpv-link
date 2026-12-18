@@ -8,10 +8,11 @@ work in progress lives on the branch
 and a glass-to-glass latency of at most 20 ms (ideally under 10 ms, 5 ms as the dream). The goggles must stay
 usable: everything we run on them is volatile or reversible.
 
-## Now (2026-12-18): v0.6.1-alpha (prepared) - Screen Cast on Goggles 3, reproducible #190 bundle
+## Now (2026-12-18): v0.6.1-alpha - Screen Cast on Goggles 3, reproducible #190 bundle
 
-- **Prepared in this PR; not yet released.** Release and the signed channel are the lead's step. See
-  [notes](../release/RELEASE_NOTES-v0.6.1-alpha.md).
+- **Released:** [v0.6.1-alpha](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/tag/v0.6.1-alpha)
+  (Latest; [notes](../release/RELEASE_NOTES-v0.6.1-alpha.md)), on the signed channel at serial 7 (v0.6.0-alpha now
+  `old`; DJI Goggles N3 01.00.0900 moved to v0.6.1-alpha `test`).
 - **Screen Cast / LiveView (Goggles 3):** the tinkerglass bundle now carries `network` and `screencast` next to
   `analog`, so the goggles' own Screen Cast works. Off until turned on in the goggles' menu; nothing auto-starts, and
   analog alone does not change the USB mode.
@@ -21,13 +22,18 @@ usable: everything we run on them is volatile or reversible.
   same bytes (NDK r27b, Node 24.24, pnpm 12.23.0, `SOURCE_DATE_EPOCH`). The orchestrator's install plan is byte-equal to
   upstream `makePlan` at 90f9dfc; tinkerglass SDK 1.4.0, USB bcdDevice 0x0541.
 - **N3 and Goggles 2:** unchanged from v0.6.0.
-- **Package:** `release/build_zip_v0.6.1.py` builds `analog-v0.6.1-alpha.zip` reproducibly (176 files, 1951967 bytes,
-  sha256 `74e50f8bacca36a0539fcd8827cc9b20330b52ee0fe924069d9282fad0f11dd5`, two builds identical).
-- **Live run and channel:** pending (Goggles 3 on this machine; release + signed channel by the lead).
+- **Package:** `release/build_zip_v0.6.1.py` builds `analog-v0.6.1-alpha.zip` reproducibly (176 files, 1952973 bytes,
+  sha256 `f2b990231b06e44fd4bffd544de46b0702dce33cf515e05f6b02d23f41b367fd`, two builds identical; the published asset
+  was re-downloaded and its sha matched).
+- **Live run (DJI Goggles 3 of this machine, 18 December):** install, rollback and re-install were byte-for-byte; with
+  Screen Cast on and a power-on the PC saw the #190 RNDIS adapter (`usb active`) and adb survived the switch; a live
+  analog drone on R1 5658 MHz NTSC gave synced 100 %, 59.9-60.0 fields/s, 0.00 % decoder/ring loss, signal -16 to -22
+  dB, a clean legible picture with the drone's OSD readable. The owner confirmed the live video by eye - analog and
+  DJI digital alike.
 
 ## Now (2026-12-18): v0.6.0-alpha, one package for Goggles 3, N3 and Goggles 2
 
-- **Released:** [v0.6.0-alpha](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/tag/v0.6.0-alpha) (Latest; [notes](../release/RELEASE_NOTES-v0.6.0-alpha.md)),
+- **Released:** [v0.6.0-alpha](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/tag/v0.6.0-alpha) ([notes](../release/RELEASE_NOTES-v0.6.0-alpha.md); was Latest, now superseded by v0.6.1-alpha),
   `analog-v0.6.0-alpha.zip` sha256 `150bd6149c9e8837bd8c4bf6edb8fb0a22a814d7dd7feecf3d20058ba6ec9c6a` (2904371 bytes, built
   twice from `main` with the same result). PRs [#209](https://github.com/AndriiShramko/shramko-analog-fpv-link/pull/209),
   [#210](https://github.com/AndriiShramko/shramko-analog-fpv-link/pull/210), [#214](https://github.com/AndriiShramko/shramko-analog-fpv-link/pull/214).

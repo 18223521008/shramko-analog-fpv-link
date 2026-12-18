@@ -9,7 +9,7 @@ Analog 5.8 GHz FPV on DJI goggles through the goggles' own radio. This release a
 
 ## DJI Goggles N3 and DJI Goggles 2
 
-Unchanged from v0.6.0 (experimental, Try only). The dispatcher reports this package's version (v0.6.1) for them. See `models/n3/` and `models/g2/`.
+Unchanged from v0.6.0 (experimental, Try only). The dispatcher reports this package's version (v0.6.1) for them. Goggles 2 now carries a machine-readable one-button readiness object and one-button docs ([`docs/one-button.md`](https://github.com/AndriiShramko/shramko-analog-fpv-link/blob/main/docs/one-button.md)). See `models/n3/` and `models/g2/`.
 
 ## The tinkerglass bundle
 
@@ -17,15 +17,21 @@ Unchanged from v0.6.0 (experimental, Try only). The dispatcher reports this pack
 
 ## Checked on real goggles
 
-- *(Live run on a Goggles 3 of this machine: filled in on release — copy + SHA-256 on PC and goggles, install the three-mod pin, `status` shows the USB layout waiting for the restart #190 brings, analog picture, rollback to the prior pin, re-install, `usb off`.)*
+Live run on a DJI Goggles 3 of this machine (2026-12-18), engine pin `0.5.0-dev-90f9dfc`:
+
+- **Install, rollback and re-install — byte-for-byte.** The prior install (`0.3.0-dev-f5042f0`) was backed up with SHA-256 on the PC and on the goggles (identical file sets). Installing the v0.6.1 three-mod pin left `status` showing the USB layout waiting for the restart #190 brings (`usb enabled, active off`), the session healthy, no reboot and no crash. Rolling back to the prior pin reproduced the backup byte-for-byte; re-installing v0.6.1 reproduced the first install byte-for-byte.
+- **Screen Cast USB (RNDIS), after a power-on.** With Screen Cast turned on and the goggles power-cycled, `status` reported `usb active`, and the PC saw a "Remote NDIS based Internet Sharing Device" network adapter — the #190 RNDIS mode. The ADB path survived the switch.
+- **Analog picture, live drone.** On R1 (5658 MHz, NTSC): synced 100 %, 59.9-60.0 fields/s, decoder and ring loss 0.00 %, zero pauses, zero bring-up restarts, signal -16 to -22 dB, noise 0.1 %, four-antenna diversity. A clean, legible picture — the drone's flight-controller OSD readable over the feed.
+- **Owner confirmed by eye.** The goggles' owner watched the live video in the goggles and confirmed both links looked good — the analog link and the DJI digital link.
+- Afterwards `usb off` was set (the goggles return to the normal USB mode at the next power-on) and the goggles were left working.
 
 ## Credits
 
-- Goggles 3: [tinkerglass](https://github.com/tinkerglass-org/tinkerglass) by Zuim, based on [toolya](https://toolya.dev) and natartos by grom-labs (AGPL-3.0-or-later). The analog mod by MacieGx, the network mod by dmitrii-galantsev, the screen-cast mod by rodrigoniebla-cyber. The RNDIS/SD-card restore is upstream #190.
+- Goggles 3: [tinkerglass](https://github.com/tinkerglass-org/tinkerglass) by [Zuim](https://github.com/zuim), based on [toolya](https://toolya.dev) and natartos by [grom-labs](https://github.com/grom-labs) (AGPL-3.0-or-later). The analog mod by [MacieGx](https://github.com/MacieGx), the network mod by [dmitrii-galantsev](https://github.com/dmitrii-galantsev), the screen-cast mod by [rodrigoniebla-cyber](https://github.com/rodrigoniebla-cyber). The RNDIS/SD-card restore is upstream [#190](https://github.com/tinkerglass-org/tinkerglass/pull/190). Full credits: [CREDITS.md](https://github.com/AndriiShramko/shramko-analog-fpv-link/blob/main/CREDITS.md).
 - N3 and Goggles 2 credits: unchanged, see `models/n3/NOTICE.md` and `models/g2/NOTICE.md`.
 
 ## Download
 
-`analog-v0.6.1-alpha.zip`, 1951967 bytes, SHA-256 `74e50f8bacca36a0539fcd8827cc9b20330b52ee0fe924069d9282fad0f11dd5` (built reproducibly by `release/build_zip_v0.6.1.py` from this commit; two builds gave the same bytes). Shramko Goggles Link offers it through its signed channel.
+`analog-v0.6.1-alpha.zip`, 1952973 bytes, SHA-256 `f2b990231b06e44fd4bffd544de46b0702dce33cf515e05f6b02d23f41b367fd` (built reproducibly by `release/build_zip_v0.6.1.py` from this commit; two builds gave the same bytes). Shramko Goggles Link offers it through its signed channel.
 
 security: items 1–9 OK (pinned, reproducible, built-from-source zip with SHA-256 in the code and the signed channel; no network listeners; built from the sources in this release with licences next to them; CI read-only and SHA-pinned; main protected; no secrets; logs masked; every write on the goggles listed with an undo; the extra mods are off until the user turns on Screen Cast, and analog alone does not change the USB mode).
