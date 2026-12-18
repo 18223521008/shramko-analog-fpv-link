@@ -1017,14 +1017,21 @@ def test_model_without_module_refuses(monkeypatch, tmp_path, capsys):
     assert not (tmp_path / 'lock').exists()
 
 
-@pytest.mark.parametrize('verb', ['install', 'remove', 'pause', 'resume', 'boot-off'])
-def test_permanent_verbs_refused_on_n3(monkeypatch, tmp_path, capsys, verb):
+@pytest.mark.parametrize('verb', ['install', 'remove', 'boot-off', 'boot-on', 'pause', 'resume'])
+def test_permanent_verbs_are_handed_to_the_model(monkeypatch, tmp_path, capsys, verb):
     cli = model_cli(monkeypatch, tmp_path, 'e3t_zv300', 'ok')
     rc = cli.main([verb, '--json', '--accept-risk', '--adb', 'adb', '--lock', str(tmp_path / 'lock'),
                    '--out', str(tmp_path / 'run')])
     o = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
-    assert rc == 3 and o['code'] == 'refused' and 'nothing was changed' in o['text'], o
-    assert 'argv' not in o          # the module never ran
+    assert rc == 0 and o['argv'][0] == verb and '--accept-risk' in o['argv'], o
+    assert not (tmp_path / 'lock').exists()
+
+
+def test_model_write_needs_risk_before_adb(monkeypatch, tmp_path, capsys):
+    cli = model_cli(monkeypatch, tmp_path, 'e3t_zv300', 'ok')
+    rc = cli.main(['install', '--json', '--adb', 'adb', '--lock', str(tmp_path / 'lock'), '--out', str(tmp_path / 'r')])
+    o = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
+    assert rc == 2 and o['code'] == 'needs_risk' and 'argv' not in o, o
 
 
 def test_module_without_json_answer_fails(monkeypatch, tmp_path, capsys):

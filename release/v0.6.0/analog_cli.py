@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """analog_cli.py - Shramko Analog FPV Link v0.6.0-alpha: analog in DJI Goggles 3's own menu (firmware 01.00.1600),
-plus an experimental Temporary mode on DJI Goggles N3 (firmware 01.00.0900) and DJI Goggles 2 (models/n3, models/g2).
+plus DJI Goggles N3 (firmware 01.00.0900) and DJI Goggles 2 in models/n3 and models/g2 (Permanent first, Temporary too).
 
 The model is read from the goggles (getprop ro.product.device), never from USB names: e3t_zv902 runs the Goggles 3
 menu package below; e3t_zv300 and e3t_zv900 hand the same command and options to models/<n3|g2>/analog_cli_<n3|g2>.py
-(status, try, end; their Permanent mode is not in this version).
+(every verb; a verb a model cannot do yet is refused there before any change).
 
 The same commands as analog_menu.sh, with no Git Bash: Python 3.9 or newer (standard library only) and adb.
 It is also the entry that Shramko Goggles Link runs (docs/goggles-link-contract.md, protocol menu-cli/1).
@@ -47,7 +47,6 @@ FEATURES = ('ours', 'session', 'pause', 'resume')     # what a reader of the res
 PROTOCOL = 'menu-cli/1'
 # other goggles models: ro.product.device part -> (folder under models/, plain name, product)
 MODELS = {'zv300': ('n3', 'DJI Goggles N3', 'e3t_zv300'), 'zv900': ('g2', 'DJI Goggles 2', 'e3t_zv900')}
-MODEL_VERBS = ('status', 'try', 'end')
 MODEL_TIMEOUT = 900     # seconds: a Temporary start on N3 or Goggles 2 reloads the radio
 PINNED_BUNDLE = '0.3.0-dev-f5042f0'     # the tinkerglass this package installs: any other version is not ours
 HERE = Path(__file__).resolve().parent
@@ -372,9 +371,6 @@ def run_model(run, a, verb, other, serial, out_dir, result):
     This process keeps the lock (ANALOG_LOCK_HELD=1 tells the module not to take it again)."""
     folder, name, product = other
     result['model'] = product
-    if verb not in MODEL_VERBS:
-        raise Refused('%s on %s: only status, try and end are in this version (no Permanent mode yet); nothing was '
-                      'changed' % (verb, name), code='refused')
     entry = HERE / 'models' / folder / ('analog_cli_%s.py' % folder)
     if not entry.is_file():
         raise Refused('analog for %s is not in this package; nothing was changed' % name, code='model_not_ready')
