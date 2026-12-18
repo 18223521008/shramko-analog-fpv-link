@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Offline checks of release/v0.4/analog_cli.py (no goggles): every way out prints one JSON line and changes
+"""Offline checks of release/v0.6.0/legacy-1400/analog_cli.py (no goggles): every way out prints one JSON line and changes
 nothing. Run: python -X utf8 -m pytest -q release/tests/test_analog_cli_v04.py"""
 import hashlib
 import json
@@ -11,7 +11,8 @@ from pathlib import Path
 
 import pytest
 
-PKG = Path(__file__).resolve().parents[1] / 'v0.4'
+PKG = Path(__file__).resolve().parents[1] / 'v0.4'                       # the published one-click package
+ENTRY = Path(__file__).resolve().parents[1] / 'v0.6.0' / 'legacy-1400'    # the menu-cli/1 entry that drives it
 
 
 def run(pkg, tmp, *args, env=None):
@@ -30,7 +31,10 @@ def run(pkg, tmp, *args, env=None):
 
 @pytest.fixture
 def pkg(tmp_path):
-    dst = tmp_path / 'v0.4'
+    # the repository layout: release/v0.6.0/legacy-1400/analog_cli.py drives release/v0.4/analog_v04.sh
+    entry = tmp_path / 'release' / 'v0.6.0' / 'legacy-1400'
+    shutil.copytree(ENTRY, entry, ignore=shutil.ignore_patterns('runs', '__pycache__'))
+    dst = tmp_path / 'release' / 'v0.4'
     shutil.copytree(PKG, dst, ignore=shutil.ignore_patterns('runs', '__pycache__'))
     if not (dst / 'SHA256SUMS.txt').is_file():
         # This branch sits on the fork's main because a current-main base drags the CI workflow change into the
@@ -43,7 +47,12 @@ def pkg(tmp_path):
             p.write_bytes(b'stub')
             lines.append('%s *%s' % (hashlib.sha256(b'stub').hexdigest(), name))
         (dst / 'SHA256SUMS.txt').write_text('\n'.join(lines) + '\n', encoding='utf-8')
-    return dst
+    return entry
+
+
+def app_of(pkg):
+    """The v0.4 package folder next to the entry folder the fixture returns."""
+    return pkg.parents[1] / 'v0.4'
 
 
 @pytest.fixture
@@ -208,7 +217,7 @@ def test_unlisted_code_refused(pkg, tmp_path):
 
 
 def test_changed_bin_refuses(pkg, tmp_path):
-    (pkg / 'bin' / 'radio_hook.bin').write_bytes(b'x')
+    (app_of(pkg) / 'bin' / 'radio_hook.bin').write_bytes(b'x')
     rc, o = run(pkg, tmp_path, 'status', '--lock', str(tmp_path / 'lock'), '--out', str(tmp_path / 'run'))
     assert rc == 3 and o['code'] == 'tampered' and 'radio_hook.bin' in o['text'], o
 
@@ -226,7 +235,7 @@ def test_bad_arguments_are_usage(pkg, tmp_path, flag, value):
 def load_cli(tmp_path):
     os.environ['ANALOG_RUNS'] = str(tmp_path / 'runs')
     import importlib.util
-    spec = importlib.util.spec_from_file_location('analog_cli_v04', PKG / 'analog_cli.py')
+    spec = importlib.util.spec_from_file_location('analog_cli_v04', ENTRY / 'analog_cli.py')
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod

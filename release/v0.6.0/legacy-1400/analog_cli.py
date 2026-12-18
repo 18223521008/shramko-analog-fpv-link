@@ -33,7 +33,10 @@ from pathlib import Path
 VERSION = 'v0.4.2-alpha'
 PROTOCOL = 'menu-cli/1'
 HERE = Path(__file__).resolve().parent
-V04 = HERE / 'analog_v04.sh'          # the one-click's start script: this CLI drives it, it does not copy it
+# The v0.4 one-click package this entry drives: next to this file when a zip is built with both in one folder, else
+# release/v0.4 of the repository (this file lives in release/v0.6.0/legacy-1400/, not in the published v0.4 folder).
+APP = HERE if (HERE / 'analog_v04.sh').is_file() else HERE.parents[1] / 'v0.4'
+V04 = APP / 'analog_v04.sh'           # the one-click's start script: this CLI drives it, it does not copy it
 RUNS = Path(os.environ.get('ANALOG_RUNS') or (Path.home() / 'shramko-analog-runs'))
 REPORT_URL = 'https://github.com/AndriiShramko/shramko-analog-fpv-link/issues/57'
 GGL_PAGE = 'https://drony-bydgoszcz.flyreelstudio.eu/en/dji-goggles/'
@@ -516,9 +519,13 @@ def main(argv=None):
     try:
         # release/v0.4/SHA256SUMS.txt is the bin/ manifest analog_v04.sh checks when it pushes to the goggles, not a
         # package list like v0.5.1's, so the entry point itself is not counted as "unlisted code"; foreign code still is.
+        # This entry's own folder (release/v0.6.0/legacy-1400) has its own SHA256SUMS.txt that lists this file.
         own = Path(__file__).name
-        bad = check_sums(HERE)
-        bad += ['%s (not in the package)' % n for n in unlisted_code(HERE) if n != own]
+        bad = check_sums(APP)
+        bad += ['%s (not in the package)' % n for n in unlisted_code(APP) if not (APP == HERE and n == own)]
+        if APP != HERE:
+            bad += check_sums(HERE)
+            bad += ['%s (not in the package)' % n for n in unlisted_code(HERE)]
         if bad:
             raise Refused('these files differ from the pinned SHA-256: %s; download the release again'
                           % ', '.join(bad[:5]), code='tampered')
