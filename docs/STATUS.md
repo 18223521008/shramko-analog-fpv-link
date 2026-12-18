@@ -8,6 +8,24 @@ work in progress lives on the branch
 and a glass-to-glass latency of at most 20 ms (ideally under 10 ms, 5 ms as the dream). The goggles must stay
 usable: everything we run on them is volatile or reversible.
 
+## Now (2026-12-18): v0.6.0-alpha, one package for Goggles 3, N3 and Goggles 2
+
+- **Released:** [v0.6.0-alpha](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/tag/v0.6.0-alpha) (Latest; [notes](../release/RELEASE_NOTES-v0.6.0-alpha.md)),
+  `analog-v0.6.0-alpha.zip` sha256 `150bd6149c9e8837bd8c4bf6edb8fb0a22a814d7dd7feecf3d20058ba6ec9c6a` (2904371 bytes, built
+  twice from `main` with the same result). PRs [#209](https://github.com/AndriiShramko/shramko-analog-fpv-link/pull/209),
+  [#210](https://github.com/AndriiShramko/shramko-analog-fpv-link/pull/210), [#214](https://github.com/AndriiShramko/shramko-analog-fpv-link/pull/214).
+- **Goggles 3:** the same analog as v0.5.4 (Temporary, Permanent, Pause, Resume, Remove). Run on 18.12 with a drone:
+  a fresh power-on brought analog up by itself, picture and recording worked, Pause and Resume worked.
+- **DJI Goggles N3 (01.00.0900, root adb):** Try, End, Pause, Resume, built from analog-n3 / AnalG3N / OpenDJI. Only
+  `/data/local/tmp` is written. No Permanent: nobody has reported a start after power-on working on 01.00.0900.
+  **Not run on an N3 by us** - reports in [#73](https://github.com/AndriiShramko/shramko-analog-fpv-link/issues/73).
+- **DJI Goggles 2:** Try and End after the OpenG2 root and the OpenDJI bench bring-up. **Not run on a Goggles 2 by us**
+  - reports in [#75](https://github.com/AndriiShramko/shramko-analog-fpv-link/issues/75).
+- **Goggles programs** for N3 and Goggles 2 are built from the sources in the package (`models/*/source`), pinned by
+  SHA-256; the package refuses a changed file.
+- **Channel serial 6:** Goggles Link offers v0.6.0-alpha on 01.00.1600 (v0.5.4-alpha old); a new `models` section lists
+  N3 01.00.0900 as `test`.
+
 ## Now (2026-12-14, evening): v0.5.4-alpha, the channel list works during a search
 
 - **Released:** [v0.5.4-alpha](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/tag/v0.5.4-alpha) (Latest; [notes](../release/RELEASE_NOTES-v0.5.4-alpha.md)),
