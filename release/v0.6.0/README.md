@@ -1,4 +1,18 @@
-# v0.5.4-alpha: analog in the goggles' own menu (firmware 01.00.1600)
+# v0.6.0-alpha: analog on DJI Goggles 3, DJI Goggles N3 and DJI Goggles 2
+
+**New in v0.6.0:**
+- **DJI Goggles 3:** the same as v0.5.4 (the same tinkerglass bundle, the same commands). A Permanent install that
+  v0.5.4 made is this package's own (`ours` true), so `status`, `pause`, `resume` and `remove` work on it as before.
+- **DJI Goggles N3** (firmware 01.00.0900) and **DJI Goggles 2**: `analog_cli.py` reads the model from the goggles
+  (`getprop ro.product.device`, never from USB names) and hands every command to `models/n3/` or `models/g2/`.
+  Permanent comes first there too: analog after every power-on, `remove` puts back the files it changed, checked by
+  SHA-256. What each model can do, what it writes and how to undo it: `models/n3/README.md`, `models/g2/README.md`.
+  A command a model cannot do yet is refused before any change.
+- **We have not run N3 or Goggles 2 ourselves.** The code comes from projects whose owners run it on their goggles
+  (N3: [analog-n3](https://github.com/TamairNV/analog-n3), GPL-3.0; Goggles 2: [OpenDJI](https://github.com/LAP87/OpenDJI),
+  MIT). If you have these goggles, tell us how it went: issue #73 (N3), issue #75 (Goggles 2).
+
+Everything below is about DJI Goggles 3.
 
 **New in v0.5.4:** the goggles' analog menu (quick bar > Search) can be moved through while a search runs.
 Until now the list of the last search stayed on screen for the ~13 s of a new one and only BACK worked. Now the
