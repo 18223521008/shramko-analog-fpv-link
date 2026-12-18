@@ -61,6 +61,27 @@ CODE_SUFFIXES = {'.py', '.pyc', '.pyo', '.pyd', '.pth', '.dll', '.so', '.exe', '
 BASH_CANDIDATES = (r'C:\Program Files\Git\bin\bash.exe', r'C:\Program Files\Git\usr\bin\bash.exe',
                    r'C:\Program Files (x86)\Git\bin\bash.exe', '/bin/bash', '/usr/bin/bash')
 
+# Machine-readable readiness for Goggles Link's one-button flow, parity with the N3 module's `n3` object. When a verb
+# cannot proceed, g2.reason names why in a shared vocabulary and g2.needs names the one owner step and the official
+# upstream tool for it. This package never performs root or die bring-up itself: those are not automatable within the
+# project's rules (no root exploit, no firmware change, reversible writes only). See docs/one-button.md for why, the
+# exact blocker per model, and the nearest in-rules path (Goggles Link launches the author's official tool, then this
+# package continues). `automatable_by_us` is the flag Goggles Link reads to decide whether to show a guided hand-off.
+G2_NEEDS = {
+    'needs_root': ('needs_root_adb',
+                   {'what': 'root_adb', 'automatable_by_us': False,
+                    'official_tool': 'OpenG2', 'official_tool_url': OPENG2_URL,
+                    'why': 'the Goggles 3 service-mode command does not open adb on the Goggles 2 (zv900); root is a '
+                           'separate owner step, and this package ships no root exploit'}),
+    'needs_die_bringup': ('needs_die_bringup',
+                   {'what': 'die_bringup', 'automatable_by_us': False,
+                    'official_tool': 'OpenDJI', 'official_tool_url': OPENDJI_URL,
+                    'why': 'bench bring-up of the Pigeon analog die; OpenDJI drives it from a PC with the die probed, '
+                           'this package does not flash the die'}),
+    'needs_build': ('payload_not_built', None),
+    'needs_bash': ('needs_bash', None),
+}
+
 
 class Refused(Exception):
     def __init__(self, text, code='refused', state=None):
@@ -225,7 +246,8 @@ def main(argv=None):
         """One JSON line (code refused, exit 3) for an argument/verb error, so the dispatcher gets an answer."""
         want_json = '--json' in (argv if argv is not None else sys.argv[1:])
         res = {'contract': 1, 'protocol': PROTOCOL, 'version': VERSION, 'model': MODEL, 'verb': verb, 'ok': False,
-               'code': 'refused', 'message': msg, 'text': msg, 'state': None, 'features': list(FEATURES)}
+               'code': 'refused', 'message': msg, 'text': msg, 'state': None, 'features': list(FEATURES),
+               'g2': {'model': MODEL, 'product': None, 'ready': False, 'reason': 'bad_arguments', 'needs': None}}
         print(json.dumps(res, ensure_ascii=False) if want_json else 'STOPPED: ' + msg,
               file=sys.stdout if want_json else sys.stderr, flush=True)
         return 3
@@ -260,7 +282,8 @@ def main(argv=None):
               'ok': False, 'code': 'failed', 'text': '', 'state': None, 'run_dir': None, 'result': None,
               'tinkerglass_usb': None, 'stock_now': None, 'needs_power_cycle': None, 'firmware': None,
               'pinned_bundle': None, 'label': a.label or None, 'ours': None, 'ours_reason': None,
-              'session': None, 'was_running': None, 'mode_kept': None, 'features': list(FEATURES)}
+              'session': None, 'was_running': None, 'mode_kept': None, 'features': list(FEATURES),
+              'g2': {'model': MODEL, 'product': None, 'ready': False, 'reason': None, 'needs': None}}
 
     def finish(rc):
         result['message'] = result['text']     # the dispatcher reads `message`; keep `text` for our own tooling
@@ -287,6 +310,8 @@ def main(argv=None):
             msg = ('Goggles 2 has the Try mode only in v0.6.0 (%s is not offered). Use try to show analog until '
                    'power-off, end to go back to stock.' % a.verb)
         result.update(code='refused', text=msg)
+        result['g2']['reason'] = ('perm_not_shipped' if a.verb in ('install', 'remove', 'boot-off', 'boot-on')
+                                  else 'verb_not_in_g2_v0_6_0')     # shared vocabulary with the N3 module
         return finish(3)
 
     if a.verb != 'status' and not a.accept_risk:
@@ -344,6 +369,7 @@ def main(argv=None):
         if rc != 0 or model.strip() != MODEL:       # exact match, not a substring test
             raise Refused('the adb device is not a DJI Goggles 2 (%s): got %r' % (MODEL, model.strip()[:40]),
                           code='not_goggles2')
+        result['g2']['product'] = model.strip()
         rc, inc = adb_cmd(a.adb, '-s', serial, 'shell', 'ulimit -c 0; getprop ro.build.version.incremental')
         result['firmware'] = inc.strip() if rc == 0 else None
         if a.expect_incremental and result['firmware'] != a.expect_incremental:
@@ -364,6 +390,11 @@ def main(argv=None):
         result.update(code=e.code, text=str(e))
         if e.state:
             result['state'] = e.state
+        if e.state in G2_NEEDS:
+            reason, needs = G2_NEEDS[e.state]
+            result['g2'].update(reason=reason, needs=needs)
+        else:
+            result['g2']['reason'] = e.state or e.code     # e.g. wrong_device, not_goggles2, tampered, busy
         run.say('REFUSED: %s' % e)
         return finish(3)
     except Exception as e:  # noqa: BLE001 - the JSON line must still come out
@@ -450,6 +481,7 @@ def do_status(a, run, result, serial, finish):
                   result={'route': a.route, 'status_text': out[-1500:]},
                   text=('Analog is running (Try, until you switch the goggles off).' if running
                         else 'Nothing of ours runs on the goggles.'))
+    result['g2'].update(ready=bool(running), reason='ok' if running else 'stock')
     return finish(0 if rc == 0 else 1)
 
 
@@ -459,10 +491,12 @@ def do_pipeline(a, run, result, serial, finish):
         if rc != 0:
             result.update(code='failed', text='stop did not finish cleanly; see the log. A power-off and on returns '
                           'the Pigeon die to stock on its own.', needs_power_cycle=True)
+            result['g2']['reason'] = 'failed'
             return finish(1)
         result.update(ok=True, code='done', state='not_installed', stock_now=True, needs_power_cycle=False,
                       text='Stopped: our decoder, streamer and display mod are off and stock dji_glasses is back. The '
                            'volatile Pigeon die returns to stock when you switch the goggles off and on.')
+        result['g2'].update(ready=False, reason='stock')
         return finish(0)
 
     # verb == 'try': deploy + run the receive/display pipeline on a die the owner has ALREADY brought up (OpenDJI).
@@ -489,6 +523,7 @@ def do_pipeline(a, run, result, serial, finish):
                           'was started.' % OPENDJI_URL, state='needs_die_bringup')
         result.update(code='failed', text='the deploy did not finish; see the log. A power-off and on returns the '
                       'goggles to stock.', needs_power_cycle=True)
+        result['g2']['reason'] = 'failed'
         return finish(1)
     running = running_from(out)
     result.update(ok=True, code='done', state='temporary_until_power_off', stock_now=False, needs_power_cycle=False,
@@ -496,6 +531,7 @@ def do_pipeline(a, run, result, serial, finish):
                           'analog_running': running},
                   text='Deployed and started (channel %s / %d MHz). It lasts until you switch the goggles off; end '
                        '(or a power-off) returns them to stock.' % (a.channel, R_BAND[a.channel]))
+    result['g2'].update(ready=True, reason='ok')
     return finish(0)
 
 
