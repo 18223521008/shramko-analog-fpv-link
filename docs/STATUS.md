@@ -8,6 +8,23 @@ work in progress lives on the branch
 and a glass-to-glass latency of at most 20 ms (ideally under 10 ms, 5 ms as the dream). The goggles must stay
 usable: everything we run on them is volatile or reversible.
 
+## Now (2026-12-18): v0.6.1-alpha (prepared) - Screen Cast on Goggles 3, reproducible #190 bundle
+
+- **Prepared in this PR; not yet released.** Release and the signed channel are the lead's step. See
+  [notes](../release/RELEASE_NOTES-v0.6.1-alpha.md).
+- **Screen Cast / LiveView (Goggles 3):** the tinkerglass bundle now carries `network` and `screencast` next to
+  `analog`, so the goggles' own Screen Cast works. Off until turned on in the goggles' menu; nothing auto-starts, and
+  analog alone does not change the USB mode.
+- **Built-from-source, reproducible #190 bundle.** `tinkerglass-0.5.0-dev-90f9dfc-shramko1.zip` sha256
+  `2835bee65aaefd9d156c448282d31ef7e1736f65df821dd9070e2970eca6e784` (652874 bytes), upstream commit `90f9dfc` (restores
+  RNDIS and the SD card, upstream [#190](https://github.com/tinkerglass-org/tinkerglass/pull/190)), built twice with the
+  same bytes (NDK r27b, Node 24.24, pnpm 12.23.0, `SOURCE_DATE_EPOCH`). The orchestrator's install plan is byte-equal to
+  upstream `makePlan` at 90f9dfc; tinkerglass SDK 1.4.0, USB bcdDevice 0x0541.
+- **N3 and Goggles 2:** unchanged from v0.6.0.
+- **Package:** `release/build_zip_v0.6.1.py` builds `analog-v0.6.1-alpha.zip` reproducibly (176 files, 1951967 bytes,
+  sha256 `74e50f8bacca36a0539fcd8827cc9b20330b52ee0fe924069d9282fad0f11dd5`, two builds identical).
+- **Live run and channel:** pending (Goggles 3 on this machine; release + signed channel by the lead).
+
 ## Now (2026-12-18): v0.6.0-alpha, one package for Goggles 3, N3 and Goggles 2
 
 - **Released:** [v0.6.0-alpha](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/tag/v0.6.0-alpha) (Latest; [notes](../release/RELEASE_NOTES-v0.6.0-alpha.md)),
