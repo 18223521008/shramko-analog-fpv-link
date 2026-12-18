@@ -299,3 +299,31 @@ def test_sums_cover_every_file():
              and p.name != 'SHA256SUMS.txt' and 'runs' not in p.parts and 'bin' not in p.parts
              and '__pycache__' not in p.parts}
     assert files == listed
+
+# ---------------------------------------------------------------------------- the binaries this release ships
+SHIPPED_BINS = ('pigeon_adb', 'pigeon_sdr_daemon', 'pigeon_iq_tx',
+                'libodji_loader.so', 'mod_display_hook.so', 'mod_sdr_view.so', 'mod_g2_video0.so')
+
+
+def test_shipped_bins_are_listed_and_match():
+    # The release ships bin/ built by build.sh (NDK r26d + Arm GNU Toolchain 15.2.rel1, twice, byte-identical).
+    import hashlib
+    sums = {}
+    for ln in (PKG / 'bin' / 'SHA256SUMS.txt').read_text(encoding='utf-8').splitlines():
+        h, n = ln.split()
+        sums[n.lstrip('*')] = h
+    assert set(sums) == set(SHIPPED_BINS)
+    for n, h in sums.items():
+        b = (PKG / 'bin' / n).read_bytes()
+        assert b[:4] == b'\x7fELF', n
+        assert hashlib.sha256(b).hexdigest() == h, n
+
+
+@pytest.mark.skipif(BASH is None, reason='needs bash for g2_pipeline.sh')
+def test_try_with_shipped_bins_reaches_die_bringup(tmp_path, fake_adb):
+    # With the real bin/ the module gets past needs_build and stops at OpenDJI's own bring-up check.
+    dst = tmp_path / 'g2real'
+    shutil.copytree(PKG, dst, ignore=shutil.ignore_patterns('runs', '__pycache__'))
+    rc, o = run(dst, 'try', '--accept-risk', '--adb', fake_adb, '--bash', BASH,
+                '--lock', str(tmp_path / 'lock'), '--out', str(tmp_path / 'run'), env=base_env())
+    assert rc == 3 and o['code'] == 'refused' and o['state'] == 'needs_die_bringup'
