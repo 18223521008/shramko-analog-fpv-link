@@ -16,7 +16,9 @@ only when its SHA-256 is one listed below, to turn on service mode), --out DIR (
 --expect-device SERIAL and --expect-incremental N (refuse before any change when the one adb device is another one),
 --label TEXT (a run label echoed in the result and the run folder's name), --no-service-mode (the program turned
 service mode on itself and always passes this: with no adb device the answer is needs_service_mode at once, no
-installer is started and Downloads is not searched).
+installer is started and Downloads is not searched; the v0.4 session would start a Goggles Link installer for its
+SELinux step, so when SELinux on the goggles is not permissive yet `try` is refused (exit 3) before any change, and
+the session it starts gets no installer path and no Downloads folder to look in).
 With --json the last line of standard output is one JSON object (contract menu-cli/1); the log goes to standard error.
 Exit codes: 0 done, 1 failed, 2 the risk was not accepted, 3 refused (nothing was changed), 64 wrong arguments.
 """
@@ -36,8 +38,9 @@ VERSION = 'v0.4.2-alpha'
 PROTOCOL = 'menu-cli/1'
 HERE = Path(__file__).resolve().parent
 # The v0.4 one-click package this entry drives: next to this file when a zip is built with both in one folder, else
-# release/v0.4 of the repository (this file lives in release/v0.6.0/legacy-1400/, not in the published v0.4 folder).
-APP = HERE if (HERE / 'analog_v04.sh').is_file() else HERE.parents[1] / 'v0.4'
+# release/v0.4 of the repository (this file lives in release/legacy-1400/, not in the published v0.4 folder, and not
+# inside release/v0.6.0/, whose builder and CLI refuse any file their SHA256SUMS.txt does not list).
+APP = HERE if (HERE / 'analog_v04.sh').is_file() else HERE.parent / 'v0.4'
 V04 = APP / 'analog_v04.sh'           # the one-click's start script: this CLI drives it, it does not copy it
 RUNS = Path(os.environ.get('ANALOG_RUNS') or (Path.home() / 'shramko-analog-runs'))
 REPORT_URL = 'https://github.com/AndriiShramko/shramko-analog-fpv-link/issues/57'
@@ -164,6 +167,15 @@ def adb_devices(adb):
     if rc != 0:
         return None
     return [ln.split('\t')[0] for ln in out.splitlines()[1:] if ln.endswith('\tdevice')]
+
+
+def selinux_permissive(adb, serial):
+    """Read-only, the same test as perm_ok in release/v0.3.1/analog_common.sh: True when the goggles report SELinux
+    permissive (getenforce says so, or /sys/fs/selinux/enforce ends in 0). Anything else, also no answer, is False."""
+    rc, out = adb_cmd(adb, '-s', serial, 'shell',
+                      'ulimit -c 0; getenforce 2>/dev/null; cat /sys/fs/selinux/enforce 2>/dev/null')
+    out = out.strip()
+    return rc == 0 and ('permissive' in out.lower() or out.endswith('0'))
 
 
 def pick_ggl_setup(explicit):
@@ -388,38 +400,54 @@ def read_state():
 
 
 def session_pid(run_dir):
+    """The Git Bash pid in the run folder's .child.pid, or None. Only a plain positive number counts: `kill -1` or
+    `kill 0` would signal every process of the user or the whole group."""
     try:
-        return int((Path(run_dir) / '.child.pid').read_text(encoding='utf-8').strip())
-    except (OSError, ValueError):
+        text = (Path(run_dir) / '.child.pid').read_text(encoding='utf-8').strip()
+    except OSError:
         return None
+    if not re.fullmatch(r'[0-9]{1,10}', text) or int(text) <= 0:
+        return None
+    return int(text)
 
 
 def bash_alive(bash, pid):
     """True when the session process is still up. The pid is the Git Bash one in .child.pid, so the check runs in
-    Git Bash too (kill -0); a Windows-side check would look at a different pid space."""
-    if not pid:
+    Git Bash too (kill -0); a Windows-side check would look at a different pid space. The answer is what the shell
+    prints (`up` / `down`), not its exit code: `... && echo up || echo down` exits 0 either way."""
+    if not isinstance(pid, int) or pid <= 0:
         return False
-    rc, _ = bash_cmd(bash, 'kill -0 %d 2>/dev/null && echo up || echo down' % pid)
-    return rc == 0
+    rc, out = bash_cmd(bash, 'kill -0 "$1" 2>/dev/null && echo up || echo down', str(pid))
+    return rc == 0 and out == 'up'
 
 
-def bash_cmd(bash, script, timeout=30):
+def bash_cmd(bash, script, *args, timeout=30):
+    """Run a fixed script in Git Bash. Values go in as "$1", "$2"... (argv), never pasted into the script text."""
     try:
-        r = subprocess.run([bash, '-c', script], capture_output=True, text=True, timeout=timeout)
+        r = subprocess.run([bash, '-c', script, '_', *args], capture_output=True, text=True, timeout=timeout)
         return r.returncode, (r.stdout or '').strip()
     except (OSError, subprocess.SubprocessError) as e:
         return -1, str(e)
 
 
-def launch_session(run, bash, adb, ggl_setup, out_dir, seconds):
+def launch_session(run, bash, adb, ggl_setup, out_dir, seconds, service_mode=True):
     """Start analog_v04.sh in the background, the same way the one-click supervisor does: a Git Bash process that
     writes its own pid to .child.pid and then execs the start script. It restores the goggles itself when it ends
-    (analog_v04.sh traps TERM), so this returns at once and `end` can stop it from another process."""
+    (analog_v04.sh traps TERM), so this returns at once and `end` can stop it from another process.
+    service_mode=False (--no-service-mode): the published scripts look for a Goggles Link installer in
+    ANALOG_GGL_SETUP and in ${USERPROFILE:-$HOME}/Downloads (pick_gl in analog_v04.sh, SETUP in analog_common.sh).
+    The session gets neither: ANALOG_GGL_SETUP is removed and USERPROFILE points at an empty folder of the run, so
+    should the session ever need Goggles Link (adb gone, SELinux enforcing) it finds no installer and refuses."""
     pidf = out_dir / '.child.pid'
     env = dict(os.environ)
     env.update(ANALOG_OUT=str(out_dir), ANALOG_ADB=str(adb), ANALOG_LOCK=str(run.lock_dir),
                ANALOG_ONECLICK_CONSENT='yes')
-    if ggl_setup:
+    env.pop('ANALOG_GGL_SETUP', None)
+    if not service_mode:
+        empty = out_dir / 'no-installer'
+        empty.mkdir(exist_ok=True)
+        env['USERPROFILE'] = str(empty)
+    elif ggl_setup:
         env['ANALOG_GGL_SETUP'] = str(ggl_setup)
     log = open(out_dir / 'session_output.txt', 'w', encoding='utf-8')
     script = 'echo $$ > "$1"; shift; exec bash "$@"'
@@ -447,9 +475,9 @@ def stop_session(run, bash, run_dir):
     if not pid or not bash_alive(bash, pid):
         return 'gone'
     run.say('Stopping the colour session (pid %d); the goggles go back to normal (about a minute)' % pid)
-    # TERM, then wait for the process to be gone: analog_v04.sh restores on its way out (trap 'exit 130' TERM)
-    bash_cmd(bash, 'p=$(cat "%s" 2>/dev/null); [ -n "$p" ] && kill -TERM "$p" 2>/dev/null; true'
-             % (Path(run_dir) / '.child.pid').as_posix(), timeout=30)
+    # TERM, then wait for the process to be gone: analog_v04.sh restores on its way out (trap 'exit 130' TERM).
+    # The pid parsed above goes in as "$1"; the run folder (it comes from --out) never enters the command line.
+    bash_cmd(bash, 'kill -TERM "$1" 2>/dev/null; true', str(pid), timeout=30)
     t0 = time.time()
     while time.time() - t0 < 180:
         if not bash_alive(bash, pid):
@@ -527,7 +555,7 @@ def main(argv=None):
     try:
         # release/v0.4/SHA256SUMS.txt is the bin/ manifest analog_v04.sh checks when it pushes to the goggles, not a
         # package list like v0.5.1's, so the entry point itself is not counted as "unlisted code"; foreign code still is.
-        # This entry's own folder (release/v0.6.0/legacy-1400) has its own SHA256SUMS.txt that lists this file.
+        # This entry's own folder (release/legacy-1400) has its own SHA256SUMS.txt that lists this file.
         own = Path(__file__).name
         bad = check_sums(APP)
         bad += ['%s (not in the package)' % n for n in unlisted_code(APP) if not (APP == HERE and n == own)]
@@ -610,11 +638,19 @@ def main(argv=None):
             if a.expect_incremental and result['firmware'] != a.expect_incremental:
                 raise Refused('the goggles have firmware build %s, not the expected %s: nothing was changed'
                               % (result['firmware'], a.expect_incremental), code='wrong_device')
+            if a.no_service_mode and not selinux_permissive(adb, devs[0]):
+                # analog_v04.sh (published, never edited) runs a Goggles Link installer from its SELinux step whenever
+                # SELinux is not permissive yet, and looks for it in Downloads. --no-service-mode forbids both.
+                raise Refused('SELinux on the goggles is not permissive yet, and the 01.00.1400 session would start a '
+                              'Shramko Goggles Link installer (and look in Downloads) to make it so, which '
+                              '--no-service-mode forbids: run Goggles Link\'s service mode with its SELinux step '
+                              'first, then try again; nothing was changed')
         finally:
             free_lock(lock)
             have_lock = False
         # with --no-service-mode the session gets no installer either: the caller owns service mode
-        launch_session(run, bash, adb, None if a.no_service_mode else a.ggl_setup, out_dir, a.minutes * 60)
+        launch_session(run, bash, adb, None if a.no_service_mode else a.ggl_setup, out_dir, a.minutes * 60,
+                       service_mode=not a.no_service_mode)
         RUNS.mkdir(parents=True, exist_ok=True)
         (RUNS / 'last_run.state').write_text('started %s\n' % out_dir, encoding='utf-8')
         result.update(ok=True, code='done', state='session_running',
