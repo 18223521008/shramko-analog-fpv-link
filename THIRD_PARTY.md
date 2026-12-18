@@ -1,6 +1,7 @@
 # Third-party projects
 
-No third-party source tree is vendored into this repo. One piece of third-party code we carry is
+Until v0.6.0 no third-party source tree was vendored into this repo; v0.6.0 vendors the DJI Goggles N3 analog
+sources under `release/v0.6.0/models/n3/source/` (pinned below). One piece of third-party code we carry is
 [`demod/cvbs_snap/opendji_s2_sdr_daemon_snap.patch`](demod/cvbs_snap/opendji_s2_sdr_daemon_snap.patch), a patch
 against OpenDJI's MIT `sdr/s2_sdr_daemon.c`. Its context lines are OpenDJI code (MIT); the lines it adds are ours
 (AGPL-3.0-or-later). Other projects are referenced for research and (for the fallback path) as the reused base.
@@ -46,6 +47,19 @@ Since v9.1 AnalG3N is GPL-3.0-or-later (yi5; files taken unmodified from OpenDJI
 `demod/dsp/chroma/chroma.py` (`phase_ref_robust`, `acc_gain`) and `demod/cvbs_snap/tools/despiker_trial.py`
 re-implement ideas from AnalG3N v9.1 (commit `2365b05`, the copy we read) and v9.2.0 `sdr/fm_cvbs_demod.c`, with
 credit in the files. No AnalG3N file is copied; GPL-3.0 code may be combined with ours under AGPL-3.0 section 13.
+
+## v0.6.0 DJI Goggles N3 module (experimental Try)
+
+The N3 RAM-Try payload is ported from published open source and vendored as **text sources only** under
+`release/v0.6.0/models/n3/source/` (no third-party prebuilt binary, media or root-exploit tooling is shipped).
+`release/v0.6.0/models/n3/source/build.sh` reproduces the binaries from this source; nothing is verified on N3
+hardware (issue #73). Full attribution and the kept licence texts are in
+[`release/v0.6.0/models/n3/NOTICE.md`](release/v0.6.0/models/n3/NOTICE.md).
+
+| Project | Use here | License | Pinned commit |
+|---|---|---|---|
+| [TamairNV/analog-n3](https://github.com/TamairNV/analog-n3) | Base of the N3 analog path: the FM-CVBS SDR daemon, the CVBS decoder, the Sparrow2 AP/CP hooks, `s2_usb3_ctl`, `die_probe`, the `s2_rf_switch.sh` volatile RF switch and the native "Analog FPV" UI mods (the N3 port of AnalG3N). | GPL-3.0-or-later | `9c30240c25d56816880b861e708bebcf296d3dd3` (branch `n3-port`) |
+| [LAP87/OpenDJI](https://github.com/LAP87/OpenDJI) | Sparrow2 SDR groundwork the N3 path builds on (the N3 shares the Sparrow2 radio with the Goggles 3); files taken unmodified from OpenDJI keep MIT. | MIT, (c) 2026 LAP87 | `f9c889b84ccae71b6c5e5f67df78c19d3c1a7d20` |
 
 ## Prior art studied for the latency work (2026-12-08)
 
