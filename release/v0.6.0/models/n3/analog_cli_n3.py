@@ -38,9 +38,9 @@ Entry onto the N3: the N3's adb is not root by default and v0.6.0 brings NO new 
 open on firmware 01.00.0900 (opened by the owner, e.g. with Shramko Goggles Link's experimental N3 path). When adb
 does not see a rooted N3 on 01.00.0900, every verb refuses and writes nothing.
 
-NOT VERIFIED ON N3 HARDWARE by us. There is no N3 on the maintainer's bench. The on-goggles binaries are built from
-source/ by source/build.sh and are not committed; owners verify on real hardware (issue #73). When the built payload
-(bin/) is absent, try refuses with payload_not_built and changes nothing.
+NOT VERIFIED ON N3 HARDWARE by us. There is no N3 on the maintainer's bench. The on-goggles binaries in bin/ are built from
+source/ by source/build.sh (twice, byte-identical) and pinned in SHA256SUMS.txt; owners verify on real hardware
+(issue #73). When the built payload (bin/) is absent, try refuses with payload_not_built and changes nothing.
 
 Options: --adb PATH (default: adb on PATH, or $ANALOG_ADB - a program path, never a device directory), --out DIR (run
 folder), --lock DIR (ignored when ANALOG_LOCK_HELD=1, i.e. the dispatcher already holds the goggles lock), --serial
@@ -71,7 +71,7 @@ PRODUCT_DEVICE = 'zv300'
 FIRMWARE_WANT = '01.00.0900'          # the only firmware the experimental N3 work is built and tested on (issue #7)
 FEATURES = ['session', 'pause', 'resume']   # what a reader of the result may rely on (no permanent install on N3)
 HERE = Path(__file__).resolve().parent
-BIN_DIR = HERE / 'bin'                 # built payload (source/build.sh writes here); not committed in v0.6.0
+BIN_DIR = HERE / 'bin'                 # built payload (source/build.sh writes here); shipped and pinned in v0.6.0
 ISSUE_N3 = 'https://github.com/AndriiShramko/shramko-analog-fpv-link/issues/73'
 REPORT_URL = 'https://github.com/AndriiShramko/shramko-analog-fpv-link/issues/57'
 
@@ -198,8 +198,8 @@ def check_sums(folder):
 
 def unlisted_code(folder):
     """Files on the PC side that Python could import or that could be dropped next to ours to hijack a run, that
-    SHA256SUMS.txt does not list. runs/ holds only our own logs. v0.6.0 commits no bin/; if a later release ever
-    ships bin/ (the device payload), every file in it must be pinned too - unpinned_bin() enforces that separately."""
+    SHA256SUMS.txt does not list. runs/ holds only our own logs. bin/ (the device payload, shipped in v0.6.0)
+    is checked separately: every file in it must be pinned too - unpinned_bin() enforces that."""
     sums = folder / 'SHA256SUMS.txt'
     listed = {ln.split()[1].lstrip('*') for ln in sums.read_text(encoding='utf-8').splitlines()
               if len(ln.split()) == 2} if sums.is_file() else set()
@@ -215,8 +215,8 @@ def unlisted_code(folder):
 
 def unpinned_bin(folder):
     """If bin/ exists (a release that ships the built payload), every file under it must be in SHA256SUMS.txt. The
-    binaries are pushed to the goggles, so an unpinned one is a supply-chain hole. v0.6.0 ships no bin/, so this is
-    empty; it refuses the day a release adds one without pinning it."""
+    binaries are pushed to the goggles, so an unpinned one is a supply-chain hole. v0.6.0 ships bin/ pinned, so this is
+    empty; it refuses a file dropped into bin/ that the release did not pin."""
     binp = folder / 'bin'
     if not binp.is_dir():
         return []

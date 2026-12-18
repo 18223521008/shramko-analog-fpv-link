@@ -92,6 +92,9 @@ them** - remove them yourself if you want the card clean.
 
 ## Building the payload from source
 
+The release ships `bin/` built this way (Android NDK r26d and Arm GNU Toolchain 15.2.rel1, built twice with the same
+bytes) and pins every file in `SHA256SUMS.txt`; `try` refuses a `bin/` file that differs. To rebuild it yourself:
+
 ```
 bash source/build.sh          # writes bin/ and bin/mods/ ; see source/build.sh for the toolchains
 ```

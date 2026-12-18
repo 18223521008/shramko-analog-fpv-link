@@ -4,8 +4,8 @@
 # source in this folder, into ../bin/. The sources are ported from TamairNV/analog-n3 (GPL-3.0-or-later, the N3
 # port of AnalG3N) and LAP87/OpenDJI (MIT); see ../NOTICE.md. Nothing here is verified on real N3 hardware:
 # there is no N3 on the maintainer's bench, so the built payload is experimental and owners verify it (issue #73).
-# The repository does NOT commit the built binaries; this script is how an owner (or a CI with the toolchains)
-# makes them from source.
+# The v0.6.0 release ships ../bin built by this script (twice, byte-identical) and pins it in ../SHA256SUMS.txt;
+# an owner can rebuild it from source the same way.
 #
 #   bash source/build.sh                 # build everything into ../bin and ../bin/mods
 #   AARCH64_CC="clang --target=aarch64-linux-android28" bash source/build.sh
@@ -88,6 +88,9 @@ build_mod() {   # build_mod <out .so> <main .c> [extra cflags]
     $MODS_CC $MCF "$@" -o "$OUT/mods/$out" "$src" $MLDF && echo "built mods/$out ($(fsize "$OUT/mods/$out") B)"
 }
 build_mod libodji_loader.so  "$MODS/loader/loader.c"
+# The loader is preloaded from /data/local/tmp/odji/libodji_loader.so (not odji/mods/), and analog_cli_n3.py takes it
+# from bin/, so it lives next to the other payload files.
+mv "$OUT/mods/libodji_loader.so" "$OUT/libodji_loader.so"
 build_mod mod_menu_inject.so "$MODS/mods/menu-inject/menu_inject.c" -DODJI_LOADER
 build_mod mod_analog_menu.so "$MODS/mods/analog-menu/analog_menu.c"
 build_mod mod_sdr_view.so    "$MODS/mods/sdr-view/sdr_view.c"

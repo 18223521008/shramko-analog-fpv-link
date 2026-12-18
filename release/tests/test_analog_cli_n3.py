@@ -114,8 +114,20 @@ def adb(tmp_path):
     return cmd
 
 
+def _source_only(tmp):
+    """A copy of the module without the shipped bin/ (and without its SHA256SUMS lines): the package as an owner who
+    builds it from source starts with. Most tests run on it, so they see payload_not_built where no payload is made."""
+    mod = tmp / 'n3src'
+    if not mod.is_dir():
+        shutil.copytree(PKG, mod, ignore=shutil.ignore_patterns('runs', '__pycache__', 'bin'))
+        sums = mod / 'SHA256SUMS.txt'
+        keep = [ln for ln in sums.read_bytes().decode('utf-8').splitlines(True) if ' *bin/' not in ln]
+        sums.write_bytes(''.join(keep).encode('utf-8'))
+    return mod
+
+
 def _run(args, adb, tmp, env_extra=None):
-    return _run_mod(PKG, args, adb, tmp, env_extra)
+    return _run_mod(_source_only(tmp), args, adb, tmp, env_extra)
 
 
 def _run_mod(mod, args, adb, tmp, env_extra=None):
@@ -159,6 +171,9 @@ def _make_built(tmp_path):
     import hashlib
     mod = tmp_path / 'n3built'
     shutil.copytree(PKG, mod, ignore=shutil.ignore_patterns('runs', '__pycache__', 'bin'))
+    sums0 = mod / 'SHA256SUMS.txt'                   # drop the shipped bin/ lines; the fakes are pinned below
+    sums0.write_bytes(''.join(ln for ln in sums0.read_bytes().decode('utf-8').splitlines(True)
+                              if ' *bin/' not in ln).encode('utf-8'))
     b = mod / 'bin'
     (b / 'mods').mkdir(parents=True)
     for n in ('s2_usb3_ctl', 's2_sdr_daemon', 'die_probe', 's2_rf_switch.sh',
@@ -457,5 +472,45 @@ def test_sums_cover_every_committed_file():
               if ln.strip()}
     files = {str(p.relative_to(PKG)).replace('\\', '/') for p in PKG.rglob('*') if p.is_file()
              and p.name not in ('SHA256SUMS.txt', '.gitattributes') and 'runs' not in p.parts
-             and '__pycache__' not in p.parts and 'bin' not in p.relative_to(PKG).parts[:1]}
+             and '__pycache__' not in p.parts}                 # bin/ ships in v0.6.0 and is pinned too
     assert files == listed
+
+
+# --- the payload this release ships ---------------------------------------------------------------------
+def test_shipped_bin_is_pinned_and_complete():
+    """v0.6.0 ships bin/ built by source/build.sh (NDK r26d + Arm GNU Toolchain 15.2.rel1, twice, byte-identical).
+    Every payload file is there, pinned in SHA256SUMS.txt with its real SHA-256, and nothing else is in bin/."""
+    import hashlib
+    pinned = {}
+    for ln in (PKG / 'SHA256SUMS.txt').read_text(encoding='utf-8').splitlines():
+        h, n = ln.split()
+        if n.lstrip('*').startswith('bin/'):
+            pinned[n.lstrip('*')] = h
+    want = {'bin/' + n for n in ('s2_usb3_ctl', 's2_sdr_daemon', 'die_probe', 's2_rf_switch.sh',
+                                 's2_ap_hook_g3.bin', 's2_ap_hook.bin', 'libodji_loader.so')}
+    want |= {'bin/mods/' + m for m in ('mod_menu_inject.so', 'mod_display_hook.so',
+                                       'mod_input_guard.so', 'mod_switch_aircraft.so', 'mod_analog_menu.so',
+                                       'mod_sdr_view.so', 'mod_sounds.so', 'mod_background.so', 'mod_cal_hide.so')}
+    have = {p.relative_to(PKG).as_posix() for p in (PKG / 'bin').rglob('*') if p.is_file()}
+    assert set(pinned) == want == have
+    for n, h in pinned.items():
+        assert hashlib.sha256((PKG / n).read_bytes()).hexdigest() == h, n
+
+
+def test_shipped_package_status_ready(adb, tmp_path):
+    """The real package (with its shipped bin/) passes its own SHA-256 check and reports the payload ready."""
+    mod = tmp_path / 'n3real'
+    shutil.copytree(PKG, mod, ignore=shutil.ignore_patterns('runs', '__pycache__'))
+    rc, o = _run_mod(mod, ['status'], adb, tmp_path)
+    assert rc == 0 and o['code'] == 'done' and o['n3']['ready'] is True and o['n3']['reason'] == 'ok'
+    assert writes_in(log_lines(tmp_path)) == []
+
+
+def test_shipped_package_refuses_a_changed_binary(adb, tmp_path):
+    mod = tmp_path / 'n3real'
+    shutil.copytree(PKG, mod, ignore=shutil.ignore_patterns('runs', '__pycache__'))
+    p = mod / 'bin' / 's2_sdr_daemon'
+    p.write_bytes(p.read_bytes() + b'x')
+    rc, o = _run_mod(mod, ['status'], adb, tmp_path)
+    assert o['code'] == 'tampered' and 'bin/s2_sdr_daemon' in o['text']
+    assert writes_in(log_lines(tmp_path)) == []

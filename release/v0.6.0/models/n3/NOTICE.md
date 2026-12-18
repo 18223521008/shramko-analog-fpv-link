@@ -5,8 +5,8 @@ upstream it is ported from. It is distributed within this repository (AGPL-3.0-o
 combine with AGPL-3.0 for conveying.
 
 **NOT verified on DJI Goggles N3 hardware by us.** There is no N3 on the maintainer's bench. The on-goggles binaries
-are built from the sources in `source/` by `source/build.sh` and are not committed here; N3 owners verify (issue
-#73). This module ships a **volatile-runtime Try only** - a power-cycle returns 100% stock DJI O4, though the staged
+in `bin/` are built from the sources in `source/` by `source/build.sh` (Android NDK r26d and Arm GNU Toolchain
+15.2.rel1, twice, byte-identical) and pinned in `SHA256SUMS.txt`; N3 owners verify (issue #73). This module ships a **volatile-runtime Try only** - a power-cycle returns 100% stock DJI O4, though the staged
 files sit on `/data` flash until `end` removes them (see `README.md`); permanent (reboot-surviving) Analog is not
 shipped for the N3.
 
