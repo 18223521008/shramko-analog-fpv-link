@@ -48,23 +48,24 @@ Since v9.1 AnalG3N is GPL-3.0-or-later (yi5; files taken unmodified from OpenDJI
 re-implement ideas from AnalG3N v9.1 (commit `2365b05`, the copy we read) and v9.2.0 `sdr/fm_cvbs_demod.c`, with
 credit in the files. No AnalG3N file is copied; GPL-3.0 code may be combined with ours under AGPL-3.0 section 13.
 
-## v0.6.0 DJI Goggles N3 module (Permanent + experimental Try)
+## v0.6.0 DJI Goggles N3 module (Try (RAM) + pause/resume; permanent not shipped)
 
 The N3 analog payload is ported from published open source and vendored as **text sources only** under
 `release/v0.6.0/models/n3/source/` (no third-party prebuilt binary, no DJI binary, no media or root-exploit
-tooling is shipped). The default **Permanent** mode installs a 14-byte boot hook into the goggles' own
-`/vendor/lib64/gps.default.so` (the owner patches their own copy; DJI's binary is never shipped), backs up the
-stock file with SHA-256 and restores it on `remove`; the boot mechanism source is under
-`release/v0.6.0/models/n3/source/boot/`. `source/build.sh` and `source/boot/` reproduce the binaries from this
-source; nothing is verified on N3 hardware by us (issue #73) - the Permanent mechanism is verified by the
-analog-n3 owners on 01.00.0900. Full attribution and the kept licence texts are in
+tooling is shipped). The module ships a **volatile Try (RAM)** path plus `pause`/`resume`; it writes nothing to
+`/vendor` or `/system`, and a power-cycle restores stock DJI. **Permanent (reboot-surviving) Analog is NOT shipped
+for the N3**: no independent N3 owner has confirmed a boot install works on firmware 01.00.0900 (public reports on
+0900 show the permanent/boot path failing), so `install`/`remove`/`boot-off`/`boot-on` refuse and change nothing;
+permanent N3 is a task for owners in issue #73, and the mechanism to study lives upstream at analog-n3 (`n3boot/`) -
+no file of it is vendored here. `source/build.sh` reproduces the binaries from this source; nothing is verified on
+N3 hardware by us (issue #73). Full attribution and the kept licence texts are in
 [`release/v0.6.0/models/n3/NOTICE.md`](release/v0.6.0/models/n3/NOTICE.md).
 
 | Project | Use here | License | Pinned commit |
 |---|---|---|---|
-| [TamairNV/analog-n3](https://github.com/TamairNV/analog-n3) | Base of the N3 analog path: the FM-CVBS SDR daemon, the CVBS decoder, the Sparrow2 AP/CP hooks, `s2_usb3_ctl`, `die_probe`, the `s2_rf_switch.sh` volatile RF switch, the native "Analog FPV" UI mods, **and the Permanent `/vendor` boot mechanism** (`n3boot/` -> `source/boot/`: `n3_boot.c` boot trigger, `odji_boot.sh`, `patch_gps_hook.py`). The N3 port of AnalG3N. | GPL-3.0-or-later | `9c30240c25d56816880b861e708bebcf296d3dd3` (branch `n3-port`) |
+| [TamairNV/analog-n3](https://github.com/TamairNV/analog-n3) | Base of the N3 analog path: the FM-CVBS SDR daemon, the CVBS decoder, the Sparrow2 AP/CP hooks, `s2_usb3_ctl`, `die_probe`, the `s2_rf_switch.sh` volatile RF switch and the native "Analog FPV" UI mods (the N3 port of AnalG3N). Its permanent `/vendor` boot mechanism (`n3boot/`) is **not** vendored or used. | GPL-3.0-or-later | `9c30240c25d56816880b861e708bebcf296d3dd3` (branch `n3-port`) |
 | [LAP87/OpenDJI](https://github.com/LAP87/OpenDJI) | Sparrow2 SDR groundwork the N3 path builds on (the N3 shares the Sparrow2 radio with the Goggles 3); files taken unmodified from OpenDJI keep MIT. | MIT, (c) 2026 LAP87 | `f9c889b84ccae71b6c5e5f67df78c19d3c1a7d20` |
-| [nitinbngowda/OpenN3Display](https://github.com/nitinbngowda/OpenN3Display) | N3-specific analog display/radio research (its author reports a live native 5.8 GHz analog picture on N3 fw 01.00.0900); referenced for the picture path. Taken from source only, never its prebuilt binaries; GPL-3.0 current `main` only, **not** its PolyForm Strict v0.4.0/v0.4.1 tags. | GPL-3.0-or-later (own code; OpenDJI/djAI parts stay MIT) | `38f6c0dcd09d975707f760bfec55e35827adbafa` (branch `main`) |
+| [nitinbngowda/OpenN3Display](https://github.com/nitinbngowda/OpenN3Display) | **Studied only** (no code or binary shipped): N3-specific analog display/radio research, and the state of the permanent/boot path on 01.00.0900. GPL-3.0 current `main` only, **not** its PolyForm Strict v0.4.0/v0.4.1 tags. | GPL-3.0-or-later (own code; OpenDJI/djAI parts stay MIT) | `38f6c0dcd09d975707f760bfec55e35827adbafa` (branch `main`) |
 
 ## Prior art studied for the latency work (2026-12-08)
 

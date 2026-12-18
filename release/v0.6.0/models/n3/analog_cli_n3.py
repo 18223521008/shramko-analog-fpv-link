@@ -2,47 +2,50 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """analog_cli_n3.py - Shramko Analog FPV Link v0.6.0-alpha, DJI Goggles N3 module (firmware 01.00.0900).
 
-Analog 5.8 GHz in the N3's own radio. Permanent mode is the default: install writes a 14-byte boot hook into the
-goggles' OWN /vendor/lib64/gps.default.so so Analog survives a reboot, and remove restores the exact stock file
-(SHA-256 verified). A volatile Try (RAM only) is also available for a one-off test without any /vendor write.
+Analog 5.8 GHz in the N3's own Sparrow2 radio, no external receiver. This package ships a volatile Try (RAM only)
+that is gone at the next power-off, plus pause/resume so the Shramko Goggles Link dispatcher can hand the radio and
+screen back to the PC-screen path and take them again. Everything is RAM: it never writes /vendor or /system, and
+switching the goggles off always restores 100% stock DJI O4.
 
-This is the entry the Shramko Goggles Link dispatcher runs for the N3 (docs/goggles-link-contract.md, protocol
-menu-cli/1). The dispatcher calls it as  models/n3/analog_cli_n3.py <verb> [options]  with ANALOG_LOCK_HELD=1 and
-reads the same JSON object the Goggles 3 entry prints (it also carries `message` and `model` for the dispatcher).
+PERMANENT (reboot-surviving) Analog is NOT shipped for the N3 in v0.6.0. The mechanism exists upstream (analog-n3,
+GPL-3.0-or-later: a 14-byte hook in the goggles' own /vendor/lib64/gps.default.so), but no independent N3 owner has
+confirmed it works on firmware 01.00.0900 - and the public reports on 0900 show the permanent/boot path failing
+(e.g. OpenN3Display #6 "menu gone after reboot", #9 "Failed to flash permanent root", #7 "never arms until a full
+power cycle"). We do not write an unverified boot change to other people's goggles. install/remove/boot-off/boot-on
+therefore REFUSE and change nothing; Permanent N3 is a task for owners in issue #73 with the requirements to enable
+it (independent confirmation on 0900 + the same backup/SHA-256/restore discipline as the Goggles 3 permanent path).
 
-    python analog_cli_n3.py status [--json]                read-only: what of ours is on the N3, and if it is ready
-    python analog_cli_n3.py install --accept-risk [--json] Permanent: boot hook in /vendor, survives reboot
-    python analog_cli_n3.py remove  --accept-risk [--json] restore 100% stock (SHA-256 verified) and delete ours
-    python analog_cli_n3.py boot-off --accept-risk         keep the install but do not start Analog at power-on
-    python analog_cli_n3.py boot-on  --accept-risk         start Analog at power-on again
-    python analog_cli_n3.py try --accept-risk [--json]     Temporary (RAM): ANALOG until the goggles are switched off
-    python analog_cli_n3.py end --accept-risk [--json]     stop the Temporary now and revert the radio to stock
+This is the entry the dispatcher runs for the N3 (docs/goggles-link-contract.md, protocol menu-cli/1). It is called
+as  models/n3/analog_cli_n3.py <verb> [options]  with ANALOG_LOCK_HELD=1 and prints the same JSON object the Goggles
+3 entry prints (it also carries `message` and `model` for the dispatcher, and an extra read-only `n3` field).
 
-Permanent mode (analog-n3, GPL-3.0-or-later): install backs up the goggles' own stock gps.default.so to
-/vendor/odji/gps.default.so.stock and to --out (SHA-256 recorded), then replaces it with the owner-built patched
-copy and pushes /vendor/b.so + /vendor/odji_boot.sh + the /vendor/odji payload. remove restores that exact stock
-file and verifies the SHA-256, then deletes everything of ours. The patched gps.default.so and b.so are built by
-the owner from their OWN goggles' files (source/boot/patch_gps_hook.py, source/build.sh); DJI's binary is never
-shipped. The verbs it writes with always refuse unless --accept-risk is given. result['writes'] and README list
-every path touched. Recovery if the goggles will not boot after a change: reflash stock firmware with DJI
-Assistant 2 (DJI removes old versions from the list, so a backup is kept on the device and under --out).
+    python analog_cli_n3.py status [--json]              read-only: what of ours is on the N3, and if it is ready
+    python analog_cli_n3.py try    --accept-risk [--json] Temporary (RAM): ANALOG until the goggles are switched off
+    python analog_cli_n3.py end    --accept-risk [--json] stop the Temporary, revert the radio, delete the RAM payload
+    python analog_cli_n3.py pause  --accept-risk [--json] stop a running Analog now (radio+screen back to DJI/PC), keep
+                                                          the payload staged; does not touch boot or any install
+    python analog_cli_n3.py resume --accept-risk [--json] start Analog again from the staged RAM payload
 
-Entry onto the N3: the N3's adb is not root by default. v0.6.0 brings NO new exploit. It uses a root adb that is
-already open on firmware 01.00.0900 (opened by the owner, e.g. with Shramko Goggles Link's experimental N3 path).
-When adb does not see a rooted N3 on 01.00.0900, every verb refuses and writes nothing.
+usb-off/usb-on are not implemented for the N3 in v0.6.0; install/remove/boot-off/boot-on refuse (see above). Every
+verb but status needs --accept-risk. An unknown verb or bad arguments print a JSON `refused` object and change
+nothing.
 
-NOT VERIFIED ON N3 HARDWARE by us. There is no N3 on the maintainer's bench. The Permanent mechanism is verified
-by the analog-n3 owners on 01.00.0900; we have not run it live. The on-goggles binaries are built from source/ by
-source/build.sh and are not committed; owners verify on real hardware (issue #73). When the built payload (bin/)
-is absent, the writing verbs refuse with payload_not_built and change nothing.
+Entry onto the N3: the N3's adb is not root by default and v0.6.0 brings NO new exploit. It uses a root adb already
+open on firmware 01.00.0900 (opened by the owner, e.g. with Shramko Goggles Link's experimental N3 path). When adb
+does not see a rooted N3 on 01.00.0900, every verb refuses and writes nothing.
 
-Options: --adb PATH (default: adb on PATH, or $ANALOG_ADB), --out DIR (run folder), --lock DIR (ignored when
-ANALOG_LOCK_HELD=1, i.e. the dispatcher already holds the goggles lock), --serial SERIAL, --expect-device SERIAL,
---expect-incremental N (firmware build; refuse before any change when the one adb device is another one), --label
-TEXT, --no-service-mode (accepted for contract parity), --ggl-setup PATH (accepted and ignored on the N3). Unknown
-options are accepted and ignored (contract forward-compatibility). With --json the last line of standard output is
-one JSON object (contract menu-cli/1); the log goes to standard error. Exit codes: 0 done, 1 failed, 2 the risk
-was not accepted, 3 refused (nothing was changed), 64 wrong arguments.
+NOT VERIFIED ON N3 HARDWARE by us. There is no N3 on the maintainer's bench. The on-goggles binaries are built from
+source/ by source/build.sh and are not committed; owners verify on real hardware (issue #73). When the built payload
+(bin/) is absent, the writing verbs refuse with payload_not_built and change nothing.
+
+Options: --adb PATH (default: adb on PATH, or $ANALOG_ADB - a program path, never a device directory), --out DIR (run
+folder), --lock DIR (ignored when ANALOG_LOCK_HELD=1, i.e. the dispatcher already holds the goggles lock), --serial
+SERIAL, --expect-device SERIAL, --expect-incremental N (firmware build; refuse before any change when the one adb
+device is another one), --label TEXT, --no-service-mode and --ggl-setup (accepted for contract parity, ignored on
+the N3). Unknown options are accepted and ignored. Every device path this module touches is a constant in the code,
+never taken from the environment. With --json the last line of standard output is one JSON object (contract
+menu-cli/1); the log goes to standard error. Exit codes: 0 done, 1 failed, 2 the risk was not accepted, 3 refused
+(nothing was changed).
 """
 import argparse
 import hashlib
@@ -61,11 +64,14 @@ MODEL = 'DJI Goggles N3'
 PRODUCT_BUILD = 'e3t_zv300'
 PRODUCT_DEVICE = 'zv300'
 FIRMWARE_WANT = '01.00.0900'          # the only firmware the experimental N3 work is built and tested on (issue #7)
-FEATURES = []                          # the N3 module offers nothing beyond base menu-cli/1 that a program relies on
+FEATURES = ['session', 'pause', 'resume']   # what a reader of the result may rely on (no permanent install on N3)
 HERE = Path(__file__).resolve().parent
 BIN_DIR = HERE / 'bin'                 # built payload (source/build.sh writes here); not committed in v0.6.0
 ISSUE_N3 = 'https://github.com/AndriiShramko/shramko-analog-fpv-link/issues/73'
 REPORT_URL = 'https://github.com/AndriiShramko/shramko-analog-fpv-link/issues/57'
+
+VENDOR_ODJI = '/vendor/odji'           # read-only check only: marks a permanent install this module did not create
+STATE_DIR = '/data/local/tmp/odji'     # the RAM Try lives entirely under /data/local/tmp
 
 # The RAM Try payload: file in bin/ -> (destination on the goggles, make executable). Mirrors source/sdr/
 # odji_analog_start.sh exactly (zero /vendor or /system writes). The mod .so set is pushed into odji/mods/.
@@ -88,45 +94,29 @@ PRELOAD = (':'.join('/data/local/tmp/odji/mods/' + m for m in
                     ('mod_display_hook.so', 'mod_input_guard.so', 'mod_sounds.so', 'mod_background.so'))
            + ':/data/local/tmp/odji/libodji_loader.so')
 
-# --- Permanent mode (survives reboot). Mechanism from analog-n3 (GPL-3.0-or-later, source/boot/): a 14-byte
-# --- DT_SONAME -> DT_NEEDED "/vendor/b.so" edit of the goggles' OWN /vendor/lib64/gps.default.so, so dji_sys
-# --- loads b.so at boot, which runs /vendor/odji_boot.sh. Only the known N3 fw 01.00.0900 stock file is ever
-# --- touched; its stock bytes are backed up (device + PC) with SHA-256, and remove restores them, SHA-256
-# --- verified. gps.default.so is DJI's binary: the owner patches their OWN copy (patch_gps_hook.py); we never
-# --- ship DJI's file.
-GPS_PATH = '/vendor/lib64/gps.default.so'
-GPS_STOCK_MD5 = '3d16501de7a4ed0d7232eb4611dccd03'      # N3 fw 01.00.0900 build 29024 stock (patch_gps_hook.py)
-GPS_PATCHED_MD5 = '18512db0aee96d3ad6d94292423e35f3'     # the same file after the 14-byte /vendor/b.so hook
-VENDOR_ODJI = '/vendor/odji'
-VENDOR_BSO = '/vendor/b.so'
-VENDOR_BOOT = '/vendor/odji_boot.sh'
-STOCK_BAK = '/vendor/odji/gps.default.so.stock'
-STATE_DIR = '/data/local/tmp/odji'
-DISABLED = '/data/local/tmp/odji/DISABLED'
-# What a Permanent install writes to the goggles (result['writes'] and README). gps.default.so is the only
-# modified stock file; everything else is ours and remove deletes it.
-PERM_WRITES = (
-    '/vendor/lib64/gps.default.so  (14 bytes changed; stock backed up with SHA-256 to %s and to --out/backup)' % STOCK_BAK,
-    '/vendor/b.so  (new: boot trigger, built from source/boot/n3_boot.c)',
-    '/vendor/odji_boot.sh  (new: boot launcher, source/boot/odji_boot.sh)',
-    '/vendor/odji/  (new: s2_sdr_daemon, s2_usb3_ctl, die_probe, s2_rf_switch.sh, mods/, VERSION, gps.default.so.stock)',
-    '/data/local/tmp/odji/  (runtime state: .boot_id, DISABLED kill-switch, logs)',
+# install/remove/boot-off/boot-on: Permanent mode is NOT shipped for the N3 (see the module docstring). They refuse
+# with reason perm_not_shipped and change nothing. usb-off/usb-on are not part of the N3 module in v0.6.0.
+PERM_NOT_SHIPPED = (
+    'Permanent (reboot-surviving) Analog is not shipped for the DJI Goggles N3 in v0.6.0: no independent N3 owner '
+    'has confirmed a boot install works on firmware %s, and the public reports on 0900 show the permanent/boot path '
+    'failing. This package ships Try (RAM) only - run `try` for a one-off session (gone at power-off), or `pause`/'
+    '`resume`. Permanent N3 is tracked for owners in %s with the requirements to enable it; the upstream mechanism '
+    'is analog-n3 (GPL-3.0-or-later). Nothing was changed.' % (FIRMWARE_WANT, ISSUE_N3)
 )
-# Permanent payload built into bin/ by the owner (source/build.sh + source/boot). b.so and the patched
-# gps.default.so are built from the owner's OWN goggles' stock file and are never shipped in the repo.
-PERM_BINS_BUILT = ('b.so', 'gps.default.so.patched')
-
 VERBS_REFUSED = {
-    'usb-off': "The N3 module does not change the goggles' USB mode in v0.6.0.",
-    'usb-on': "The N3 module does not change the goggles' USB mode in v0.6.0.",
-    'pause': 'pause is not implemented for the N3 in v0.6.0. Use end to stop a Try, or boot-off to stop the '
-             'Permanent install starting at boot.',
-    'resume': 'resume is not implemented for the N3 in v0.6.0. Use try to start a RAM session, or boot-on.',
+    'install': (PERM_NOT_SHIPPED, 'perm_not_shipped'),
+    'remove': (PERM_NOT_SHIPPED, 'perm_not_shipped'),
+    'boot-off': (PERM_NOT_SHIPPED, 'perm_not_shipped'),
+    'boot-on': (PERM_NOT_SHIPPED, 'perm_not_shipped'),
+    'usb-off': ("The N3 module does not change the goggles' USB mode in v0.6.0.", 'verb_not_in_n3_v0_6_0'),
+    'usb-on': ("The N3 module does not change the goggles' USB mode in v0.6.0.", 'verb_not_in_n3_v0_6_0'),
 }
-ALL_VERBS = ['status', 'install', 'remove', 'boot-off', 'boot-on', 'try', 'end'] + sorted(VERBS_REFUSED)
+VERBS_REAL = ['status', 'try', 'end', 'pause', 'resume']
+ALL_VERBS = VERBS_REAL + sorted(VERBS_REFUSED)
 
 SERIAL_RE = re.compile(r'[A-Za-z0-9._:][A-Za-z0-9._:-]{0,63}')     # an adb serial we pass on; never starts with '-'
 INCREMENTAL_RE = re.compile(r'[0-9]{1,12}')
+LABEL_RE = re.compile(r'[A-Za-z0-9._-]{1,40}')
 CODE_SUFFIXES = {'.py', '.pyc', '.pyo', '.pyd', '.pth', '.dll', '.so', '.exe', '.ps1', '.cmd', '.bat'}
 
 
@@ -137,6 +127,15 @@ class Refused(Exception):
         super().__init__(text)
         self.code = code
         self.reason = reason            # the N3 machine word for the extra `n3` field
+
+
+class _ArgError(Exception):
+    """A bad command line: argparse would exit; we turn it into a JSON refused instead."""
+
+
+class _Parser(argparse.ArgumentParser):
+    def error(self, message):           # noqa: D401 - argparse hook
+        raise _ArgError(message)
 
 
 class Run:
@@ -154,14 +153,6 @@ class Run:
 
 def sha256_file(path):
     h = hashlib.sha256()
-    with open(path, 'rb') as f:
-        for chunk in iter(lambda: f.read(1 << 20), b''):
-            h.update(chunk)
-    return h.hexdigest()
-
-
-def md5_file(path):
-    h = hashlib.md5()
     with open(path, 'rb') as f:
         for chunk in iter(lambda: f.read(1 << 20), b''):
             h.update(chunk)
@@ -202,7 +193,7 @@ def unlisted_code(folder):
     return sorted(out)
 
 
-def adb_cmd(adb, *args, timeout=120):
+def adb_cmd(adb, *args, timeout=120):      # every call is well under the dispatcher's 900 s budget
     try:
         r = subprocess.run([adb, *args], capture_output=True, text=True, timeout=timeout)
         return r.returncode, (r.stdout or '').replace('\r', ''), (r.stderr or '').replace('\r', '')
@@ -251,7 +242,8 @@ def is_root(adb, serial):
 
 
 def payload_ready():
-    """The names missing from bin/ for a RAM Try, or [] when the whole RAM payload is built and present."""
+    """The names missing from bin/ for a RAM Try, or [] when the whole RAM payload is built and present. Checks that
+    each file EXISTS (never an executable bit, which does not exist on Windows)."""
     if not BIN_DIR.is_dir():
         return ['bin/ (run source/build.sh)']
     miss = [n for n, _dest, _x in PAYLOAD_BINS if not (BIN_DIR / n).is_file()]
@@ -259,22 +251,9 @@ def payload_ready():
     return miss
 
 
-def perm_payload_ready():
-    """The names missing for a Permanent install, or [] when everything is present. Adds the boot trigger and the
-    owner-built patched gps.default.so to the shared RAM payload; the boot launcher ships as source."""
-    miss = payload_ready()
-    if BIN_DIR.is_dir():
-        miss += [n for n in PERM_BINS_BUILT if not (BIN_DIR / n).is_file()]
-    if not (HERE / 'source' / 'boot' / 'odji_boot.sh').is_file():
-        miss.append('source/boot/odji_boot.sh')
-    return miss
-
-
-def md5_on(adb, serial, path):
-    """md5 of a file on the goggles via md5sum, or None if it is absent/unreadable."""
-    rc, out, _ = sh(adb, serial, 'md5sum %s 2>/dev/null' % path)
-    m = re.match(r'([0-9a-fA-F]{32})', out.strip())
-    return m.group(1).lower() if (rc == 0 and m) else None
+def daemon_running(adb, serial):
+    rc, out, _ = sh(adb, serial, "ps -A 2>/dev/null | grep -E '[s]2_sdr_daemon' || true")
+    return bool(out.strip()) if rc == 0 else False
 
 
 def path_exists(adb, serial, path):
@@ -283,36 +262,26 @@ def path_exists(adb, serial, path):
 
 
 def read_state(adb, serial):
-    """Read-only picture of what of ours is on the N3: Permanent install (ours gps hook + /vendor/odji), whether
-    boot is disabled, and whether the volatile RAM daemon is running."""
-    gps = md5_on(adb, serial, GPS_PATH)
-    vendor = path_exists(adb, serial, VENDOR_ODJI)
-    disabled = path_exists(adb, serial, DISABLED)
-    rc, out, _ = sh(adb, serial, "ps -A 2>/dev/null | grep -E '[s]2_sdr_daemon' || true")
-    running = bool(out.strip()) if rc == 0 else False
-    ours = (gps == GPS_PATCHED_MD5) and vendor
-    if ours:
-        state = 'installed_boot_off' if disabled else 'installed'
-    elif running:
+    """Read-only picture of what of ours is on the N3. A RAM Try lives only under /data/local/tmp; /vendor/odji
+    marks a permanent install this module did not create (we ship no permanent install), which we report but do not
+    manage."""
+    running = daemon_running(adb, serial)
+    foreign_perm = path_exists(adb, serial, VENDOR_ODJI)
+    if running:
         state = 'temporary_until_power_off'
+    elif foreign_perm:
+        state = 'foreign_permanent_present'
     else:
         state = 'not_installed'
-    return {'state': state, 'gps_md5': gps, 'ours': ours, 'vendor_present': vendor, 'disabled': disabled,
-            'running': running, 'session': {'running': running, 'healthy': running,
-                                            'mode': 'start' if running else None}}
-
-
-def device_state(adb, serial):
-    """Back-compat (state, session) pair for the RAM try/end paths."""
-    st = read_state(adb, serial)
-    return st['state'], st['session']
+    return {'state': state, 'running': running, 'foreign_perm': foreign_perm,
+            'session': {'running': running, 'healthy': running, 'mode': 'start' if running else None}}
 
 
 def deploy_and_start(run, adb, serial, out_dir):
     """Push the RAM payload to /data/local/tmp/odji/ and start the volatile daemon + UI. Everything is RAM only."""
     run.say('[1/4] deploying volatile SDR engine to /data/local/tmp/odji/ (zero /vendor or /system writes)')
     sh(adb, serial, 'mkdir -p /data/local/tmp/odji/mods /data/local/tmp/odji/themes /data/local/tmp/odji/bg')
-    for name, dest, make_x in PAYLOAD_BINS:
+    for name, dest, _make_x in PAYLOAD_BINS:
         src = BIN_DIR / name
         rc, _o, err = adb_cmd(adb, '-s', serial, 'push', str(src), dest)
         if rc != 0:
@@ -345,10 +314,11 @@ def deploy_and_start(run, adb, serial, out_dir):
         (out_dir / 'sdr-daemon.log').write_text(log, encoding='utf-8')
 
 
-def stop_session(run, adb, serial):
-    """End a Temporary now: stop the daemon, revert the Sparrow2 radio to stock DJI O4, restore the stock UI.
-    Mirrors source/sdr/odji_analog_start.sh --stop; harmless when nothing of ours is running."""
-    run.say('[1/3] stopping s2_sdr_daemon and clearing volatile state')
+def stop_radio_ui(run, adb, serial):
+    """Stop a running Analog now: stop the daemon, revert the Sparrow2 radio to stock DJI O4, restore the stock UI.
+    Leaves the staged RAM payload in place (so resume can start again). Mirrors source/sdr/odji_analog_start.sh
+    --stop; harmless when nothing of ours is running. Does NOT touch any boot config or install."""
+    run.say('[1/3] stopping s2_sdr_daemon and clearing the live analog state')
     sh(adb, serial, "pkill -x s2_sdr_daemon 2>/dev/null || killall s2_sdr_daemon 2>/dev/null || true; "
                     "rm -f /data/local/tmp/odji/analog-on /data/local/tmp/o/canvas /data/local/tmp/o/rfpu")
     run.say('[2/3] reverting Sparrow2 to stock DJI O4 digital RF')
@@ -360,109 +330,12 @@ def stop_session(run, adb, serial):
                     "setprop dji.glasses_service 1")
 
 
-def backup_stock_gps(run, adb, serial, out_dir):
-    """Back up the goggles' own stock gps.default.so to --out/backup and to the device, recording its SHA-256.
-    Returns (sha256, md5). Raises Refused when the file is not the known N3 0900 stock (nothing is touched)."""
-    md5 = md5_on(adb, serial, GPS_PATH)
-    if md5 != GPS_STOCK_MD5:
-        raise Refused('the N3 %s is md5 %s, not the known stock %s for firmware %s: not touching it. If this is a '
-                      'different build, report it (%s) so the Permanent hook can be mapped for it.'
-                      % (GPS_PATH, md5 or 'unreadable', GPS_STOCK_MD5, FIRMWARE_WANT, ISSUE_N3), reason='unknown_gps')
-    bdir = out_dir / 'backup'
-    bdir.mkdir(parents=True, exist_ok=True)
-    local = bdir / 'gps.default.so.stock'
-    rc, _o, err = adb_cmd(adb, '-s', serial, 'pull', GPS_PATH, str(local))
-    if rc != 0 or not local.is_file():
-        raise Refused('could not back up %s from the goggles (%s): nothing was changed'
-                      % (GPS_PATH, (err or '').strip()[:100]), code='failed')
-    sha = sha256_file(local)
-    (bdir / 'manifest.json').write_text(json.dumps(
-        {'path': GPS_PATH, 'md5': md5, 'sha256': sha, 'firmware': FIRMWARE_WANT,
-         'when': time.strftime('%Y-%m-%dT%H:%M:%S')}, indent=1) + '\n', encoding='utf-8')
-    sh(adb, serial, 'mount -o remount,rw /vendor 2>/dev/null; mkdir -p %s' % VENDOR_ODJI)
-    adb_cmd(adb, '-s', serial, 'push', str(local), STOCK_BAK)
-    run.say('backed up stock %s (sha256 %s..., md5 %s) to %s and %s' % (GPS_PATH, sha[:12], md5, STOCK_BAK, local))
-    return sha, md5
-
-
-def perm_install(run, adb, serial):
-    """Push the permanent payload to /vendor/odji, the boot trigger to /vendor/b.so and /vendor/odji_boot.sh, and
-    replace /vendor/lib64/gps.default.so with the owner-built patched copy. backup_stock_gps ran first."""
-    run.say('[1/4] remounting /vendor read-write and creating %s' % VENDOR_ODJI)
-    sh(adb, serial, 'mount -o remount,rw /vendor 2>/dev/null; mkdir -p %s/mods %s/themes %s/bg %s'
-       % (VENDOR_ODJI, VENDOR_ODJI, VENDOR_ODJI, STATE_DIR))
-    run.say('[2/4] pushing the permanent payload to %s' % VENDOR_ODJI)
-    for name, dest in (('s2_usb3_ctl', VENDOR_ODJI + '/s2_usb3_ctl'),
-                       ('s2_sdr_daemon', VENDOR_ODJI + '/s2_sdr_daemon'),
-                       ('die_probe', VENDOR_ODJI + '/die_probe'),
-                       ('s2_rf_switch.sh', VENDOR_ODJI + '/s2_rf_switch.sh'),
-                       ('b.so', VENDOR_BSO)):
-        rc, _o, err = adb_cmd(adb, '-s', serial, 'push', str(BIN_DIR / name), dest)
-        if rc != 0:
-            raise Refused('adb push failed for %s: %s. The stock %s is still intact; run remove.'
-                          % (name, (err or '').strip()[:80], GPS_PATH), code='failed')
-    for m in PAYLOAD_MODS:
-        adb_cmd(adb, '-s', serial, 'push', str(BIN_DIR / 'mods' / m), VENDOR_ODJI + '/mods/' + m)
-    adb_cmd(adb, '-s', serial, 'push', str(HERE / 'source' / 'boot' / 'odji_boot.sh'), VENDOR_BOOT)
-    sh(adb, serial, 'echo %s > %s/VERSION; chmod 755 %s %s %s/s2_sdr_daemon %s/s2_usb3_ctl %s/die_probe '
-                    '%s/s2_rf_switch.sh 2>/dev/null || true'
-       % (VERSION, VENDOR_ODJI, VENDOR_BOOT, VENDOR_BSO, VENDOR_ODJI, VENDOR_ODJI, VENDOR_ODJI, VENDOR_ODJI))
-    run.say('[3/4] installing the 14-byte boot hook into %s (stock already backed up)' % GPS_PATH)
-    rc, _o, err = adb_cmd(adb, '-s', serial, 'push', str(BIN_DIR / 'gps.default.so.patched'), GPS_PATH)
-    if rc != 0:
-        raise Refused('could not write the patched %s: %s. The stock copy is safe at %s and under --out/backup; '
-                      'run remove to be sure.' % (GPS_PATH, (err or '').strip()[:80], STOCK_BAK), code='failed')
-    sh(adb, serial, 'chmod 644 %s; chcon u:object_r:vendor_file:s0 %s 2>/dev/null || true; sync; '
-                    'rm -f %s; mount -o remount,ro /vendor 2>/dev/null' % (GPS_PATH, GPS_PATH, DISABLED))
-    run.say('[4/4] installed; Permanent Analog starts at the next boot')
-
-
-def perm_remove(run, adb, serial, out_dir):
-    """Restore the exact stock gps.default.so (SHA-256 verified) and delete everything of ours. Returns
-    (ok, expect_sha, now_sha, now_md5). Raises Refused/failed when no trustworthy backup is present."""
-    run.say('[1/4] locating and verifying the stock backup on the goggles')
-    if not path_exists(adb, serial, STOCK_BAK):
-        raise Refused('no stock gps.default.so backup on the goggles (%s) to restore from. If you have the PC '
-                      'backup from install (under --out/backup), push it to %s and run remove again, or reflash '
-                      'stock firmware with DJI Assistant 2.' % (STOCK_BAK, STOCK_BAK), code='failed')
-    bak_md5 = md5_on(adb, serial, STOCK_BAK)
-    if bak_md5 != GPS_STOCK_MD5:
-        raise Refused('the on-device backup %s is not the known stock (md5 %s): not restoring a wrong file. '
-                      'Reflash stock firmware with DJI Assistant 2.' % (STOCK_BAK, bak_md5 or 'unreadable'),
-                      code='failed')
-    rdir = out_dir / 'restore'
-    rdir.mkdir(parents=True, exist_ok=True)
-    pulled = rdir / 'gps.default.so.stock'
-    rc, _o, _e = adb_cmd(adb, '-s', serial, 'pull', STOCK_BAK, str(pulled))
-    if rc != 0 or not pulled.is_file():
-        raise Refused('could not read the on-device backup %s to verify it; nothing was changed' % STOCK_BAK,
-                      code='failed')
-    expect_sha = sha256_file(pulled)
-    run.say('[2/4] stopping analog and restoring %s from the verified backup' % GPS_PATH)
-    sh(adb, serial, 'pkill -x s2_sdr_daemon 2>/dev/null || true; sleep 1')
-    sh(adb, serial, 'mount -o remount,rw /vendor 2>/dev/null; cp %s %s.restore; chmod 644 %s.restore; '
-                    'chcon u:object_r:vendor_file:s0 %s.restore 2>/dev/null || true; sync; mv -f %s.restore %s; sync'
-       % (STOCK_BAK, GPS_PATH, GPS_PATH, GPS_PATH, GPS_PATH, GPS_PATH))
-    run.say('[3/4] deleting /vendor/b.so, /vendor/odji_boot.sh, /vendor/odji and /data/local/tmp/odji')
-    sh(adb, serial, 'rm -f %s %s; rm -rf %s; rm -rf %s; sync; mount -o remount,ro /vendor 2>/dev/null'
-       % (VENDOR_BSO, VENDOR_BOOT, VENDOR_ODJI, STATE_DIR))
-    run.say('[4/4] verifying the restore by SHA-256')
-    after = rdir / 'gps.default.so.after'
-    rc, _o, _e = adb_cmd(adb, '-s', serial, 'pull', GPS_PATH, str(after))
-    now_sha = sha256_file(after) if after.is_file() else None
-    now_md5 = md5_on(adb, serial, GPS_PATH)
-    ok = (now_md5 == GPS_STOCK_MD5) and (now_sha == expect_sha)
-    return ok, expect_sha, now_sha, now_md5
-
-
-def set_boot(run, adb, serial, enabled):
-    """boot-on (enabled=True) removes the DISABLED kill-switch; boot-off creates it. The install stays in place."""
-    if enabled:
-        run.say('removing the boot kill-switch %s' % DISABLED)
-        sh(adb, serial, 'rm -f %s' % DISABLED)
-    else:
-        run.say('creating the boot kill-switch %s (install stays, Analog will not start at boot)' % DISABLED)
-        sh(adb, serial, 'mkdir -p %s; touch %s' % (STATE_DIR, DISABLED))
+def remove_try_payload(run, adb, serial):
+    """Delete everything the RAM Try staged under /data/local/tmp (the three binaries, /data/local/tmp/odji and
+    /data/local/tmp/o). Only /data/local/tmp is touched; never /vendor or /system."""
+    run.say('removing the volatile Try payload from /data/local/tmp')
+    sh(adb, serial, 'rm -f /data/local/tmp/s2_usb3_ctl /data/local/tmp/s2_sdr_daemon /data/local/tmp/die_probe; '
+                    'rm -rf /data/local/tmp/odji /data/local/tmp/o')
 
 
 def take_lock(lock):
@@ -490,12 +363,33 @@ def free_lock(lock):
         pass
 
 
+def new_result(verb, label=None):
+    """The menu-cli/1 result skeleton, shared by the normal path and the early-refused (bad command line) path."""
+    return {'contract': 1, 'protocol': PROTOCOL, 'version': VERSION, 'verb': verb, 'ok': False, 'code': 'failed',
+            'text': '', 'message': '', 'model': None, 'state': None, 'run_dir': None, 'result': None,
+            'tinkerglass_usb': None, 'stock_now': None, 'needs_power_cycle': None, 'needs_reboot': None,
+            'firmware': None, 'pinned_bundle': None, 'label': label or None, 'ours': None, 'ours_reason': None,
+            'session': None, 'was_running': None, 'mode_kept': None, 'writes': None, 'backup': None,
+            'features': list(FEATURES),
+            'n3': {'model': MODEL, 'ready': False, 'reason': None, 'firmware_want': FIRMWARE_WANT}}
+
+
+def emit(result, as_json, rc):
+    if as_json:
+        print(json.dumps(result, default=str, ensure_ascii=False), flush=True)
+    else:
+        print(('DONE: ' if result['ok'] else 'STOPPED: ') + result['text'], flush=True)
+    return rc
+
+
 def main(argv=None):
-    ap = argparse.ArgumentParser(prog='analog_cli_n3.py', description=__doc__.split('\n')[0])
-    ap.add_argument('verb', choices=ALL_VERBS)
-    ap.add_argument('--accept-risk', action='store_true')
+    raw = list(sys.argv[1:] if argv is None else argv)
+    as_json = '--json' in raw
+    ap = _Parser(prog='analog_cli_n3.py', add_help=True, description=__doc__.split('\n')[0])
+    ap.add_argument('verb')                           # validated against ALL_VERBS below (no argparse choices here,
+    ap.add_argument('--accept-risk', action='store_true')   # so an unknown verb becomes a JSON refused, not exit 2)
     ap.add_argument('--json', action='store_true')
-    ap.add_argument('--adb', default=os.environ.get('ANALOG_ADB') or 'adb')
+    ap.add_argument('--adb', default=os.environ.get('ANALOG_ADB') or 'adb')   # a program path, never a device dir
     ap.add_argument('--ggl-setup', default=os.environ.get('ANALOG_GGL_SETUP'))   # accepted, ignored on the N3
     ap.add_argument('--out')
     ap.add_argument('--lock', default=os.environ.get('ANALOG_LOCK') or
@@ -506,47 +400,49 @@ def main(argv=None):
     ap.add_argument('--expect-incremental')
     ap.add_argument('--label', default='')
     ap.add_argument('--no-service-mode', action='store_true')
+
+    # Parse. A bad command line (argparse.error) or an unknown/invalid verb or option value becomes a JSON refused
+    # object, exit 3 - never a bare argparse exit. --help is argparse's own exit (SystemExit), left as is.
+    def refuse_cli(verb, text, reason):
+        r = new_result(verb)
+        r.update(code='refused', text=text, message=text)
+        r['n3']['reason'] = reason
+        return emit(r, as_json, 3)
+
     try:
-        a, _unknown = ap.parse_known_args(argv)        # unknown contract options are accepted and ignored
-    except SystemExit as e:
-        return 64 if e.code else 0
-    if a.label and not re.fullmatch(r'[A-Za-z0-9._-]{1,40}', a.label):
-        print('--label: 1 to 40 of A-Z a-z 0-9 . _ -', file=sys.stderr)
-        return 64
+        a, _unknown = ap.parse_known_args(raw)        # unknown contract options are accepted and ignored
+    except _ArgError as e:
+        verb = next((t for t in raw if not t.startswith('-')), '?')
+        return refuse_cli(verb, 'bad arguments: %s' % e, 'bad_arguments')
+
+    if a.verb not in ALL_VERBS:
+        return refuse_cli(a.verb, 'unknown verb %r; the N3 module knows: %s' % (a.verb, ', '.join(ALL_VERBS)),
+                          'verb_not_in_n3_v0_6_0')
+    if a.label and not LABEL_RE.fullmatch(a.label):
+        return refuse_cli(a.verb, '--label: 1 to 40 of A-Z a-z 0-9 . _ -', 'bad_arguments')
     for name in ('serial', 'expect_device'):
         v = getattr(a, name)
         if v is not None and not SERIAL_RE.fullmatch(v):
-            print('--%s: 1 to 64 of A-Z a-z 0-9 . _ : -, not starting with -' % name.replace('_', '-'),
-                  file=sys.stderr)
-            return 64
+            return refuse_cli(a.verb, '--%s: 1 to 64 of A-Z a-z 0-9 . _ : -, not starting with -'
+                              % name.replace('_', '-'), 'bad_arguments')
     if a.expect_incremental is not None and not INCREMENTAL_RE.fullmatch(a.expect_incremental):
-        print('--expect-incremental: 1 to 12 digits', file=sys.stderr)
-        return 64
+        return refuse_cli(a.verb, '--expect-incremental: 1 to 12 digits', 'bad_arguments')
 
     verb = a.verb
-    result = {'contract': 1, 'protocol': PROTOCOL, 'version': VERSION, 'verb': verb, 'ok': False, 'code': 'failed',
-              'text': '', 'message': '', 'model': None, 'state': None, 'run_dir': None, 'result': None,
-              'tinkerglass_usb': None, 'stock_now': None, 'needs_power_cycle': None, 'needs_reboot': None,
-              'firmware': None, 'pinned_bundle': None, 'label': a.label or None, 'ours': None, 'ours_reason': None,
-              'session': None, 'was_running': None, 'mode_kept': None, 'writes': None, 'backup': None,
-              'features': list(FEATURES),
-              'n3': {'model': MODEL, 'ready': False, 'reason': None, 'firmware_want': FIRMWARE_WANT}}
+    result = new_result(verb, a.label)
 
     def finish(rc):
         result['message'] = result['text']        # the dispatcher reads `message`; `text` is the G3 contract field
         if run.dir:
             (run.dir / 'result.json').write_text(json.dumps(result, indent=1, default=str) + '\n', encoding='utf-8')
-        if a.json:
-            print(json.dumps(result, default=str, ensure_ascii=False), flush=True)
-        else:
-            print(('DONE: ' if result['ok'] else 'STOPPED: ') + result['text'], flush=True)
-        return rc
+        return emit(result, a.json, rc)
 
     run = Run(a.json, None)
 
     if verb in VERBS_REFUSED:
-        result.update(code='refused', text=VERBS_REFUSED[verb])
-        result['n3']['reason'] = 'verb_not_in_n3_v0_6_0'
+        text, reason = VERBS_REFUSED[verb]
+        result.update(code='refused', text=text)
+        result['n3']['reason'] = reason
         return finish(3)
     if verb != 'status' and not a.accept_risk:
         result.update(code='needs_risk', text='%s changes the goggles: read README.md, then add --accept-risk' % verb)
@@ -562,8 +458,8 @@ def main(argv=None):
         result.update(text='cannot create the run folder %s (%s)' % (out_dir, e))
         return finish(1)
 
-    # The dispatcher already holds the goggles lock (C:/dev/.goggles-lock) and sets ANALOG_LOCK_HELD=1; do not
-    # take our own lock then (one USB owner). Standalone, we take it ourselves.
+    # The dispatcher already holds the goggles lock (C:/dev/.goggles-lock) and sets ANALOG_LOCK_HELD=1; do not take
+    # our own lock then (one USB owner). Standalone, we take it ourselves.
     lock_held = os.environ.get('ANALOG_LOCK_HELD') == '1'
     lock = Path(a.lock)
     have_lock = False
@@ -619,125 +515,39 @@ def main(argv=None):
 
         result['n3'].update(product=pb or pd)
         st = read_state(a.adb, serial)
-        result.update(state=st['state'], session=st['session'], ours=st['ours'],
+        result.update(state=st['state'], session=st['session'],
                       stock_now=(st['state'] == 'not_installed'),
                       needs_power_cycle=(st['state'] == 'temporary_until_power_off'))
 
         # --- status: read-only ---
         if verb == 'status':
-            ram_miss = payload_ready()
-            perm_miss = perm_payload_ready()
-            ram_ready, perm_ready = not ram_miss, not perm_miss
-            result['writes'] = list(PERM_WRITES)
-            result['n3'].update(ready=ram_ready, reason='ok' if ram_ready else 'payload_not_built',
-                                perm_ready=perm_ready, payload_missing=(perm_miss or ram_miss)[:12])
+            miss = payload_ready()
+            ready = not miss
+            result['n3'].update(ready=ready, reason='ok' if ready else 'payload_not_built',
+                                payload_missing=miss[:12])
             result.update(ok=True, code='done')
-            if st['state'] == 'installed':
-                result['text'] = ('Permanent Analog is installed on the N3 and starts at power-on. Open Switch '
-                                  'Aircraft -> Analog FPV. Run remove to restore 100%% stock (SHA-256 verified).')
-            elif st['state'] == 'installed_boot_off':
-                result['text'] = ('Permanent Analog is installed but set NOT to start at boot (boot-off). Run boot-on '
-                                  'to enable it, or remove to uninstall and restore 100%% stock.')
-            elif st['state'] == 'temporary_until_power_off':
-                result['text'] = ('A volatile Analog (Try) session is running on the N3; switch the goggles off to '
-                                  'stop, or run end.')
-            elif perm_ready:
-                result['text'] = ('The N3 is on %s with a root adb. Run install for Permanent Analog (survives '
-                                  'reboot) or try for a one-off RAM session.' % FIRMWARE_WANT)
-            elif ram_ready:
-                result['text'] = ('The N3 is on %s with a root adb. Run try for a one-off RAM Analog session. The '
-                                  'Permanent payload is not built yet (the owner builds b.so and '
-                                  'gps.default.so.patched from their own goggles with source/boot/patch_gps_hook.py).'
-                                  % FIRMWARE_WANT)
+            if st['state'] == 'temporary_until_power_off':
+                result['text'] = ('A volatile Try session is running on the N3; switch the goggles off to stop, or '
+                                  'run end (which also deletes the RAM payload), or pause to free the radio/screen.')
+            elif st['state'] == 'foreign_permanent_present':
+                result['text'] = ('A permanent Analog install (%s) is present on this N3 - this module did not create '
+                                  'it and does not manage it (v0.6.0 ships Try only). A reboot returns the radio to '
+                                  'stock; use that install\'s own uninstaller to remove it. pause stops a running '
+                                  'session so the PC screen can use the goggles.' % VENDOR_ODJI)
+            elif ready:
+                result['text'] = ('The N3 is on %s with a root adb. Run try for a one-off RAM Analog session (gone at '
+                                  'power-off); use pause/resume to hand the radio and screen to the PC screen and back. '
+                                  'Permanent Analog is not shipped for the N3 (not confirmed on 0900 by any owner; see '
+                                  '%s). Not verified on N3 hardware by us.' % (FIRMWARE_WANT, ISSUE_N3))
             else:
-                result['text'] = ('The N3 is on %s with a root adb, but this package ships the payload as source '
-                                  'only: build it from source/ (source/build.sh, and for Permanent the owner builds '
-                                  'b.so and the patched gps.default.so from their own goggles with '
-                                  'source/boot/patch_gps_hook.py). Not verified on N3 hardware by us (%s).'
-                                  % (FIRMWARE_WANT, ISSUE_N3))
+                result['text'] = ('The N3 is on %s with a root adb, but this package ships the payload as source only: '
+                                  'build it from source/ with source/build.sh (needs an aarch64 toolchain and, for the '
+                                  'radio hooks, arm-none-eabi-gcc), then run try. Permanent Analog is not shipped for '
+                                  'the N3 (see %s). Not verified on N3 hardware by us.' % (FIRMWARE_WANT, ISSUE_N3))
             return finish(0)
 
-        # --- install: Permanent (writes /vendor), with stock backup + SHA-256 ---
-        if verb == 'install':
-            if st['ours']:
-                result.update(ok=True, code='done', state=st['state'], writes=list(PERM_WRITES))
-                result['n3'].update(ready=True, reason='ok')
-                result['text'] = ('Permanent Analog is already installed on the N3%s. Run remove to restore stock.'
-                                  % (' (boot-off)' if st['disabled'] else ''))
-                return finish(0)
-            miss = perm_payload_ready()
-            if miss:
-                result['n3'].update(reason='payload_not_built', payload_missing=miss[:12])
-                result.update(code='failed',
-                              text='the Permanent payload is not built into this package (v0.6.0 ships the N3 as '
-                                   'source only): build it with source/build.sh, and build b.so and '
-                                   'gps.default.so.patched from your OWN goggles with source/boot/patch_gps_hook.py '
-                                   '(needs an aarch64 toolchain). Not verified on N3 hardware by us (%s). Nothing '
-                                   'was written to the goggles.' % ISSUE_N3)
-                return finish(1)
-            sha, md5 = backup_stock_gps(run, a.adb, serial, out_dir)
-            result['backup'] = {'path': GPS_PATH, 'sha256': sha, 'md5': md5, 'device': STOCK_BAK,
-                                'pc': str(out_dir / 'backup' / 'gps.default.so.stock')}
-            perm_install(run, a.adb, serial)
-            st2 = read_state(a.adb, serial)
-            ok = st2['ours']
-            result.update(ok=ok, code='done' if ok else 'failed', state=st2['state'], ours=ok,
-                          stock_now=False, needs_reboot=True, writes=list(PERM_WRITES))
-            result['n3'].update(ready=True, reason='ok' if ok else 'install_unconfirmed')
-            if ok:
-                result['text'] = ('Permanent Analog installed: it survives reboot. After the next boot, open Switch '
-                                  'Aircraft -> Analog FPV. The stock %s is backed up (sha256 %s...) on the device '
-                                  '(%s) and under --out/backup; remove restores it exactly, SHA-256 verified. NOT '
-                                  'verified on N3 hardware by us (%s). If the goggles will not boot, reflash stock '
-                                  'firmware with DJI Assistant 2.' % (GPS_PATH, sha[:12], STOCK_BAK, ISSUE_N3))
-            else:
-                result['text'] = ('the install did not confirm (gps.default.so is not the patched hook afterward). '
-                                  'The stock copy is safe at %s and under --out/backup; run remove to restore stock.'
-                                  % STOCK_BAK)
-            return finish(0 if ok else 1)
-
-        # --- remove: restore 100% stock, SHA-256 verified ---
-        if verb == 'remove':
-            if not st['ours'] and not st['vendor_present'] and st['gps_md5'] != GPS_PATCHED_MD5:
-                result.update(ok=True, code='done', state=st['state'], ours=False, stock_now=True)
-                result['n3'].update(ready=not perm_payload_ready(), reason='ok')
-                result['text'] = 'Nothing of ours is installed on the N3; %s is stock. Nothing to remove.' % GPS_PATH
-                return finish(0)
-            ok, expect_sha, now_sha, now_md5 = perm_remove(run, a.adb, serial, out_dir)
-            st2 = read_state(a.adb, serial)
-            result.update(ok=ok, code='done' if ok else 'failed', state=st2['state'], ours=st2['ours'],
-                          stock_now=ok, needs_reboot=True,
-                          backup={'path': GPS_PATH, 'sha256_expected': expect_sha, 'sha256_after': now_sha,
-                                  'md5_after': now_md5, 'restored_ok': ok})
-            result['n3'].update(ready=not perm_payload_ready(), reason='ok' if ok else 'restore_unconfirmed')
-            if ok:
-                result['text'] = ('Removed: %s is restored to the exact stock bytes (sha256 %s..., verified) and '
-                                  'everything of ours is deleted. Reboot the goggles to finish returning to 100%% '
-                                  'stock DJI.' % (GPS_PATH, (expect_sha or '')[:12]))
-            else:
-                result['text'] = ('the restore did NOT verify by SHA-256 (after: %s, md5 %s; expected %s). Do not '
-                                  'reboot into an uncertain state: the PC backup is under --out/backup, and you can '
-                                  'reflash stock firmware with DJI Assistant 2.'
-                                  % ((now_sha or '?')[:12], now_md5, (expect_sha or '?')[:12]))
-            return finish(0 if ok else 1)
-
-        # --- boot-off / boot-on: keep the install, toggle start-at-boot ---
-        if verb in ('boot-off', 'boot-on'):
-            if not st['ours']:
-                result.update(code='refused', text='Permanent Analog is not installed on the N3, so there is nothing '
-                                                   'to %s. Run install first.' % verb)
-                result['n3']['reason'] = 'not_installed'
-                return finish(3)
-            set_boot(run, a.adb, serial, enabled=(verb == 'boot-on'))
-            st2 = read_state(a.adb, serial)
-            result.update(ok=True, code='done', state=st2['state'], ours=True, needs_reboot=True)
-            result['n3'].update(ready=True, reason='ok')
-            result['text'] = ('Analog will NOT start at the next boot (the install stays; run boot-on to re-enable).'
-                              if verb == 'boot-off' else
-                              'Analog will start at the next boot again.')
-            return finish(0)
-
-        # --- try: RAM Temporary ---
+        # from here: try / end / pause / resume. All need a built RAM payload (except end/pause, which only stop).
+        # --- try: start a RAM Temporary ---
         if verb == 'try':
             miss = payload_ready()
             if miss:
@@ -758,26 +568,73 @@ def main(argv=None):
             result.update(ok=running, code='done' if running else 'failed', state=st2['state'],
                           session=st2['session'], stock_now=False, needs_power_cycle=True, was_running=False)
             result['n3'].update(ready=True, reason='ok')
-            result['text'] = ('Volatile Analog is running: on the N3, open Switch Aircraft -> Analog FPV. '
-                              'Switch the goggles off to return to 100%% stock DJI. Not verified on N3 hardware by us '
-                              'yet (%s).' % ISSUE_N3 if running else
+            result['text'] = ('Volatile Analog is running: on the N3, open Switch Aircraft -> Analog FPV. Switch the '
+                              'goggles off, or run end, to return to 100%% stock DJI. Not verified on N3 hardware by '
+                              'us yet (%s).' % ISSUE_N3 if running else
                               'the volatile daemon did not come up; see the run log. Switch the goggles off to be safe.')
             return finish(0 if running else 1)
 
-        # --- end: stop the Temporary, revert the radio ---
+        # --- resume: start again from the staged RAM payload ---
+        if verb == 'resume':
+            if st['running']:
+                result.update(ok=True, code='done', state=st['state'], session=st['session'], was_running=True,
+                              needs_power_cycle=True)
+                result['n3'].update(ready=True, reason='ok')
+                result['text'] = 'Analog is already running on the N3.'
+                return finish(0)
+            miss = payload_ready()
+            if miss:
+                result['n3'].update(reason='payload_not_built', payload_missing=miss[:12])
+                result.update(code='failed',
+                              text='nothing to resume: the N3 Try payload is not built into this package (source only)'
+                                   '. Build it with source/build.sh and run try. Nothing was written.')
+                return finish(1)
+            deploy_and_start(run, a.adb, serial, out_dir)
+            st2 = read_state(a.adb, serial)
+            running = st2['running']
+            result.update(ok=running, code='done' if running else 'failed', state=st2['state'],
+                          session=st2['session'], stock_now=False, needs_power_cycle=True, was_running=False)
+            result['n3'].update(ready=True, reason='ok')
+            result['text'] = ('Analog resumed: open Switch Aircraft -> Analog FPV. Switch the goggles off, or run end, '
+                              'for 100%% stock DJI.' if running else
+                              'the volatile daemon did not come up on resume; see the run log.')
+            return finish(0 if running else 1)
+
+        # --- pause: stop a running Analog now, keep the payload staged, touch no boot/install ---
+        if verb == 'pause':
+            was = st['running']
+            if was:
+                stop_radio_ui(run, a.adb, serial)
+            st2 = read_state(a.adb, serial)
+            result.update(ok=True, code='done', state=st2['state'], session=st2['session'], was_running=was,
+                          mode_kept=True, stock_now=(st2['state'] == 'not_installed'),
+                          needs_power_cycle=False)
+            result['n3'].update(ready=not payload_ready(), reason='ok')
+            result['text'] = ('Paused: the radio is reverted to stock DJI O4 and the stock UI restored, so the PC '
+                              'screen can use the goggles. The Try payload stays staged - run resume to start Analog '
+                              'again. No boot setting or install was changed.' if was else
+                              'Nothing of ours was running; the radio and UI are stock. The PC screen can use the '
+                              'goggles. Run resume (payload permitting) to start Analog.')
+            return finish(0)
+
+        # --- end: stop the Temporary, revert the radio, delete the RAM payload ---
         if verb == 'end':
             was = st['running']
-            stop_session(run, a.adb, serial)
+            if was:
+                stop_radio_ui(run, a.adb, serial)
+            remove_try_payload(run, a.adb, serial)
             st2 = read_state(a.adb, serial)
             result.update(ok=True, code='done', state=st2['state'], session=st2['session'], was_running=was,
                           stock_now=(st2['state'] == 'not_installed'),
                           needs_power_cycle=(st2['state'] == 'temporary_until_power_off'))
             result['n3'].update(ready=not payload_ready(), reason='ok')
-            result['text'] = ('Stopped: the radio is reverted to stock DJI O4 and the stock UI restored. Switch the '
-                              'goggles off to be fully certain nothing of ours is left.' if was else
-                              'Nothing of ours was running. The radio and UI are stock.')
+            result['text'] = ('Stopped: the radio is reverted to stock DJI O4, the stock UI restored, and the RAM Try '
+                              'payload deleted from /data/local/tmp. Switch the goggles off to be fully certain '
+                              'nothing of ours is left.' if was else
+                              'Nothing of ours was running; the RAM Try payload under /data/local/tmp is deleted. The '
+                              'radio and UI are stock.')
             return finish(0)
-        raise Refused('unhandled verb %s' % verb)      # unreachable (choices guard)
+        raise Refused('unhandled verb %s' % verb)      # unreachable (ALL_VERBS guard)
     except Refused as e:
         result.update(code=e.code, text=str(e))
         if e.reason:
