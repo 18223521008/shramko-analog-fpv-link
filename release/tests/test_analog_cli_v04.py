@@ -252,7 +252,7 @@ def test_try_launches_the_session_and_records_it(monkeypatch, tmp_path, capsys):
     monkeypatch.setattr(cli, 'find_bash', lambda: 'bash')
     monkeypatch.setattr(cli, 'pick_adb', lambda run, adb: 'adb')
     monkeypatch.setattr(cli, 'assistant_open', lambda: False)
-    monkeypatch.setattr(cli, 'bring_up_adb', lambda run, adb, g: ['FAKE123'])
+    monkeypatch.setattr(cli, 'bring_up_adb', lambda run, adb, g, service_mode=True: ['FAKE123'])
     monkeypatch.setattr(cli, 'adb_cmd',
                         lambda adb, *a, **k: (0, 'e3t_zv902') if 'ro.product.device' in a[-1] else (0, '32055'))
     launched = []
@@ -308,3 +308,33 @@ def test_end_stops_a_running_session_from_here(monkeypatch, tmp_path, capsys):
     assert rc == 0 and o['ok'] and o['state'] == 'idle', o
     assert stopped == [str(old)]
     assert (runs / 'last_run.state').read_text(encoding='utf-8').startswith('finished 0 ')
+
+
+@pytest.mark.parametrize('verb', ['status', 'end'])
+def test_no_service_mode_is_accepted(pkg, tmp_path, verb):
+    """Goggles Link passes --no-service-mode on every call (menu-cli/1); it must not be a usage error (exit 64)."""
+    args = [verb, '--no-service-mode', '--lock', str(tmp_path / 'lock'), '--out', str(tmp_path / 'run')]
+    if verb != 'status':
+        args.append('--accept-risk')
+    rc, o = run(pkg, tmp_path, *args)
+    assert rc == 0 and o['ok'] and o['state'] == 'idle' and o['protocol'] == 'menu-cli/1', o
+
+
+def test_no_service_mode_never_starts_an_installer(monkeypatch, tmp_path, capsys):
+    """try --no-service-mode with no adb device: needs_service_mode at once, no installer looked for or started."""
+    cli = load_cli(tmp_path)
+    monkeypatch.setattr(cli, 'check_sums', lambda f: [])
+    monkeypatch.setattr(cli, 'unlisted_code', lambda f: [])
+    monkeypatch.setattr(cli, 'find_bash', lambda: 'bash')
+    monkeypatch.setattr(cli, 'pick_adb', lambda run, adb: 'adb')
+    monkeypatch.setattr(cli, 'assistant_open', lambda: False)
+    monkeypatch.setattr(cli, 'adb_devices', lambda adb: [])
+    looked = []
+    monkeypatch.setattr(cli, 'pick_ggl_setup', lambda explicit: looked.append(explicit))
+    monkeypatch.setattr(cli, 'launch_session', lambda *a: looked.append('launched'))
+    rc = cli.main(['try', '--json', '--accept-risk', '--no-service-mode', '--ggl-setup', str(tmp_path / 'x.exe'),
+                   '--lock', str(tmp_path / 'lock'), '--out', str(tmp_path / 'run')])
+    o = last_json(capsys)
+    assert rc == 3 and o['code'] == 'needs_service_mode' and not o['ok'], o
+    assert looked == []
+    assert not (tmp_path / 'lock').exists()

@@ -14,7 +14,9 @@ it is used only when its SHA-256 is the pinned r37.0.3 below, otherwise the pinn
 --minutes N (1 to 60, how long the session runs, default 5), --ggl-setup PATH (a Shramko Goggles Link installer, run
 only when its SHA-256 is one listed below, to turn on service mode), --out DIR (run folder), --lock DIR,
 --expect-device SERIAL and --expect-incremental N (refuse before any change when the one adb device is another one),
---label TEXT (a run label echoed in the result and the run folder's name).
+--label TEXT (a run label echoed in the result and the run folder's name), --no-service-mode (the program turned
+service mode on itself and always passes this: with no adb device the answer is needs_service_mode at once, no
+installer is started and Downloads is not searched).
 With --json the last line of standard output is one JSON object (contract menu-cli/1); the log goes to standard error.
 Exit codes: 0 done, 1 failed, 2 the risk was not accepted, 3 refused (nothing was changed), 64 wrong arguments.
 """
@@ -177,13 +179,18 @@ def pick_ggl_setup(explicit):
     return None
 
 
-def bring_up_adb(run, adb, ggl_setup):
-    """One adb device, or service mode turned on through a pinned Shramko Goggles Link installer. Returns the serials."""
+def bring_up_adb(run, adb, ggl_setup, service_mode=True):
+    """One adb device, or service mode turned on through a pinned Shramko Goggles Link installer. Returns the serials.
+    service_mode=False (--no-service-mode, what Goggles Link always passes): the caller turned service mode on itself,
+    so with no device this answers needs_service_mode at once, starts no installer and does not look in Downloads."""
     devs = adb_devices(adb)
     if devs is None:
         raise Refused('adb does not run (%s): pass the program\'s pinned adb with --adb' % adb)
     if devs:
         return devs
+    if not service_mode:
+        raise Refused('adb does not see the goggles: turn service mode on first, then try again; nothing was changed',
+                      code='needs_service_mode')
     setup = pick_ggl_setup(ggl_setup)
     if setup is None:
         raise Refused('adb does not see the goggles, and no Shramko Goggles Link installer (1.6.6 to 1.7.0) with a '
@@ -465,6 +472,7 @@ def main(argv=None):
     ap.add_argument('--expect-device')
     ap.add_argument('--expect-incremental')
     ap.add_argument('--label', default='')
+    ap.add_argument('--no-service-mode', action='store_true')   # Goggles Link passes it on every call (menu-cli/1)
     try:
         a = ap.parse_args(argv)
     except SystemExit as e:
@@ -580,7 +588,7 @@ def main(argv=None):
             if assistant_open():     # whatever adb sees: never next to a DJI firmware update
                 raise Refused('DJI Assistant 2 or its DJIService is running: close DJI Assistant 2 first; never start '
                               'this during a firmware update; nothing was changed')
-            devs = bring_up_adb(run, adb, a.ggl_setup)
+            devs = bring_up_adb(run, adb, a.ggl_setup, service_mode=not a.no_service_mode)
             if len(devs) != 1:
                 raise Refused('more than one adb device: leave only the DJI Goggles 3 connected')
             if not SERIAL_RE.fullmatch(devs[0]):
@@ -605,7 +613,8 @@ def main(argv=None):
         finally:
             free_lock(lock)
             have_lock = False
-        launch_session(run, bash, adb, a.ggl_setup, out_dir, a.minutes * 60)
+        # with --no-service-mode the session gets no installer either: the caller owns service mode
+        launch_session(run, bash, adb, None if a.no_service_mode else a.ggl_setup, out_dir, a.minutes * 60)
         RUNS.mkdir(parents=True, exist_ok=True)
         (RUNS / 'last_run.state').write_text('started %s\n' % out_dir, encoding='utf-8')
         result.update(ok=True, code='done', state='session_running',
