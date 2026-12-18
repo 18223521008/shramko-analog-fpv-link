@@ -5,6 +5,10 @@ clean, problem by problem. All numbers are from my goggles (firmware 01.00.1400)
 R1 5658 MHz, and replays of its recorded signal. Pictures are frames from the decoder's screen buffer unless I say
 otherwise.
 
+![A drone camera looking at a test chart, received by DJI Goggles 3: a clean black-and-white picture with the drone readouts](img/2026-12-11-gain0-clean-frame.png)
+
+*Where the night ended: gain index 0, a still frame from the decoder's screen buffer.*
+
 ## The problems and how they went
 
 | Problem | What I did | Result |
@@ -39,15 +43,90 @@ kept running and left no new crash dumps.
 The numbers above (noisy lines) do not catch this: they judge single lines, not how a moving picture is put on the
 screen. So the next work is on the display path, with a test that can see the wave.
 
+## The rolling wave: two causes (found the same night)
+
+Found with a PC model of our path (a synthetic camera signal with a moving bar, our decoder and writer code, a model
+of the 100.08 Hz panel), then **reproduced and fixed on the goggles with a replayed signal, no drone**. The live check
+with a drone is still to come.
+
+![Four combinations of capture ring and writer: only the new ring with field-by-field display gives a straight bar](img/2026-12-11-wave-causes.png)
+
+1. **The wave comes from the data.** v0.2 reads a 16 ms capture ring, and another DMA of the radio writes into 4 ms
+   of it. The decoder skips that part (`fmask`), so there is a 4 ms hole every 16 ms. An NTSC field is 16.68 ms, so the
+   hole lands about 10.7 lines earlier in every field: a band of rows that do not refresh climbs the screen, and the
+   rows in it stay old for about 6 fields. On a pan that is a slab climbing the picture. In the model 23 % of the rows
+   on screen are 2 or more fields old.
+2. **A tear on top.** The writer draws into the buffer the panel is scanning. On a clean stream 29.7 % of the panel
+   refreshes show a crawling one-field tear.
+
+**The fix:** a capture ring without the foreign window, plus a writer option `--fsync` that puts each field into a
+buffer the panel is not showing. In the model: 0.3 % old rows, no tear, about 4.8 ms more delay. v0.2 does not have it.
+
+**On the goggles:** the same synthetic pan, replayed in real time through the decoder and the real writer onto the
+right eyepiece, filmed with a GoPro.
+
+![Eight GoPro frames each: with v0.2 the bar breaks and a slab shifts, with the fix the bar stays straight](img/2026-12-11-wave-goggles-before-after.png)
+
+- v0.2 (old ring, rows written into the frame on screen): the bar breaks, with a shifted slab in every frame.
+- New ring plus `--fsync`: the bar stays straight, with only small notches. The writer shows a field once row 109 of
+  240 is in; 891 of 893 fields went out that way, with 0 errors.
+
+AnalG3N shows whole fields at vsync through DJI's compositor, so it has no tear; it reads the same old ring.
+
 ## Latency: closer, still not proven
 
 Window 7, 436 screen flashes in 120 s on the clean picture: a response shows 35-55 ms after the flash (median about
 48 ms), and 40 time-shifted schedules never reach it. But the probe caught it on only 19 % of the flashes and my test
 needs 25 %, so I do not call it a measurement. The probe misses about half of the flashes; that is being fixed.
 
+## v0.3.0-alpha: live with the drone
+
+The same morning the fix went into a package, [v0.3.0-alpha](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/tag/v0.3.0-alpha): ring C (hook r13) and the whole-field
+writer. The start also became stricter: up to 6 radio bring-ups, one is accepted only at 88 % coverage or more with
+fewer than 1000 tracker rejects.
+
+First live run with the drone, 15 minutes on R1: ready after 4 bring-ups (188 s), 7.7 minutes of drone signal at about
+8970 video lines per second, capture coverage about 83 % while the drone was on, no foreign samples in any second,
+`RESTORED` at the end. A second 20-minute run armed after 3 bring-ups. The rolling wave is gone, and I found the
+picture flyable.
+
+What I still see: fat and thin bars that flash now and then at different places, with what looks like a mirrored piece
+of the picture from another part of the frame. Help wanted: [#28](https://github.com/AndriiShramko/shramko-analog-fpv-link/issues/28).
+
+Not measured on v0.3: the latency. Here I pause my own development for a while.
+
+## v0.3.1-alpha: the flashing bars
+
+**Problem.** With the drone on, bars flashed across the picture.
+**Cause.** The radio's dump writer for ring C stalls for 1-7 ms while there is a signal, and did not mark it. The
+decoder took the samples as continuous and put rows in the wrong place ([#45](https://github.com/AndriiShramko/shramko-analog-fpv-link/issues/45)).
+**Fix.** The hook now adds each stall to the sample index and flags the record (daemon flags 336281737), the daemon
+r13gw handles the gap, and the decoder runs with `dec7=64`.
+
+Replay on the goggles, v0.3 against the fix: lost horizontal sync 468 / 0, vertical drops 377 / 0, unplaced lines
+58036 / 127. Live with the drone: armed on the first bring-up (coverage 93.8 %), rows refreshed 82.2 % on average
+(75-88 %, about 66 % before), about 11800 lines per second, foreign 0 % in every second
+([per-second lines](../data/2026-12-11-bars-fix-live-status.txt)).
+
+What I saw: the bars are much smaller. On fast turns left, right, up and down the screen still splits into horizontal
+bands, some of which lag. Calm flying is fine.
+
+**Second problem.** Every two minutes the screen went black for a few seconds, where one live piece ended and the next
+started. **Fix:** one daemon and one writer now run for the whole session (up to 30 minutes per run). Run on the goggles:
+420 s with no restart and no gap in the per-second lines, then a clean restore (drone off in that run).
+
+**Third problem.** Right after the goggles were switched off and on, the start refused after 3 minutes with
+`dji_glasses not running`, although DJI's screen was up. This was in v0.2.0 and v0.3.0 too.
+**Cause.** On a fresh boot SELinux is enforcing, and our root shell cannot see DJI's processes. Every hardware run
+before this one happened in a boot that was already permissive, so nothing caught it.
+**Fix.** The script asks Android's init for the service state (`init.svc.dji_glasses`), and the tests now include the
+enforcing boot. **The check that was missing:** one start on a freshly switched-on pair of goggles before a release.
+
+Here I stop for now: a working solution with flaws. The open problems are tasks in [#28](https://github.com/AndriiShramko/shramko-analog-fpv-link/issues/28).
+
 ## Open after this night
 
-- The rolling wave on movement, then colour.
+- Bands that lag on fast turns (what is left of the flashing bars). Then colour.
 - Range: gain 0 was tested up to 5 m. Far away a higher gain may be needed; an automatic gain is the plan.
 - Lines still missing: about 9300 of NTSC's 15734 per second reach the screen.
 - The receiver spur texture.

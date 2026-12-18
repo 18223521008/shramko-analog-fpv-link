@@ -19,11 +19,16 @@ under 10 ms if we can. A change that buys picture quality with latency states it
 
 ## Where it stands
 
-[v0.2.0-alpha](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/tag/v0.2.0-alpha) (bench only, [release README](../release/v0.2/README.md)): a **clean** picture in one
-eyepiece (the right one as worn). RX gain index 0 instead of DJI's value: 0.4 % noisy lines with the drone 3-5 m
-away, 0.8 % on the close stand with the test chart found in 7 of 7 frames. About 9300 of NTSC's 15734 lines per
-second reach the screen. **Seen by eye:** clean, but black-and-white, with a wave of rows rolling bottom to top when
-the camera moves: not flyable yet. **Latency is not proven.** Not yet done: anything beyond 5 m, a second unit.
+**13 December: [v0.4.1-alpha](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/tag/v0.4.1-alpha)**
+([release README](../release/v0.4/README.md)) shows a **colour** picture, started from a PC on 01.00.1400: tinkerglass's
+engine (AGPL-3.0). One drone test: sync 100 %, noise 0 %. This is the temporary mode on 01.00.1400; since 13-14 December ANALOG is also in the goggles' own menu on 01.00.1600 (v0.5.2 to v0.5.4, tinkerglass's install).
+The paragraph and the tables below are about our own v0.1 to v0.3.1 path.
+
+[v0.3.1-alpha](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/tag/v0.3.1-alpha) (alpha, bench, [release README](../release/v0.3.1/README.md)): a picture in one eyepiece
+(the right one as worn), without the rolling wave of v0.2. RX gain index 0 instead of DJI's value. Live with a drone:
+about 11800 of NTSC's 15734 lines per second reach the screen. **Seen by eye:** fine when the camera moves
+calmly, bands that lag on fast turns, black-and-white. **Latency is not proven.** Not yet done: anything beyond
+5 m, a second unit. My own development is paused; the open rows below are free to take.
 
 ## Radio core (the hook on the Sparrow2 Cortex-M7)
 
@@ -33,6 +38,7 @@ the camera moves: not flyable yet. **Latency is not proven.** Not yet done: anyt
 | Mute-lock with the old arming | Words written, then a normal capture | NOSTART, 0 records: our arming depended on something the stock idle scan does | **DEAD END** (use ARM2) |
 | What mute-lock gains with a strong signal | 30 s with the drone on and the words stock | Listen 99.2 %, coverage 90.7 %, close to the run with the words. The check that saw no 0.5 s cycle there cannot see it reliably | **OPEN** |
 | **Arm lottery**: after a bring-up the capture is GOOD (about 90-93 %), BAD (about 50 %) or NOSTART | Alternated two hook builds over 5 bring-ups; ruled out restore, fast mode, word reads and file capture as triggers | NOSTART, NOSTART, BAD 51.3 %, GOOD 90.6 %, NOSTART: not tied to the hook build | **OPEN** (workaround below) |
+| Arm states on **ring C** (hook r13) | Every bring-up probed before the stream; start accepted only at coverage 88 % or more and fewer than 1000 tracker rejects (up to 6 bring-ups) | Good checks had at most 341 rejects, bad ones 7459 or more; bad states read about 52 % or 9 % coverage. Live starts on 11 December armed on try 4 and try 3. With the drone already on at start the 9 % state came up 2 times of 2 (not proven) | **WORKS** as a gate; the cause is **OPEN** ([#36](https://github.com/AndriiShramko/shramko-analog-fpv-link/issues/36)) |
 | Telling GOOD from BAD quickly | `armdiag` probe over 600 ticks (one stock scan cycle is about 507 ms; 200 ticks can miss the bad phase) | About 1 s; it agreed with the 15 s health row on all 5 bring-ups compared. It needs a hook newer than the one in v0.1.0-alpha, whose start script uses the 15 s row (coverage at least 88 %, rejects under 100). Either way: bring up again, at most 3 times | **WORKS** |
 | Why BAD is bad | Classified the dump write pointer every 1 ms against the radio's `CUR_NF` state word | In BAD the dump runs at **30.72 MS/s** exactly while `CUR_NF` = 0x00040856, at 15.36 while it is 0x00040a00. In GOOD the same 0x00040856 runs at 1x. The data looks like an oversampled filter output, not a second writer | **OPEN** (cause found, no fix yet) |
 | Fixing BAD without a new bring-up | Longer hold, long arming, other antenna mask | Hold: no. Long arming: 41.5-42.0 %. Antenna mask 0x03: good once, bad once | **DEAD END** |
@@ -77,8 +83,10 @@ the camera moves: not flyable yet. **Latency is not proven.** Not yet done: anyt
 | The strongest channel carried no video | Scan of 68 channels with the drone on | O7 5582 MHz at -37 dBm: 0 lines in 3 s. R1 5658 MHz at -38 dBm: 22436 lines. The start script tries up to the 3 strongest and takes the first with video lines | **WORKS** |
 | **Noisy live picture** of v0.1: sparkle, torn lines | Raw I/Q with the drone close, then the RX gain turned down (AnalG3N's method, MIT-era code) | **Receiver overload.** At DJI's gain the samples lie on a line instead of a circle. Gain index 0: noisy lines 16.7 % -> 0.4 % (3-5 m), 26.5 % -> 0.8 % (close stand, chart 7 of 7). With antenna A alone: 4.7 % against 26.5 %, so gain is the main cause, not the antenna | **WORKS** (v0.2) |
 | RX gain index 9 | The same method, a smaller step | Noisy lines 27 % -> 18 %, and the signal level did not drop | **DEAD END** (use 0 close up) |
-| **A rolling wave when the camera moves** (seen by eye, v0.2) | Not yet tested. Our reading: the writer draws into the front buffer with the panel near 100 Hz against 59.94 NTSC fields per second; AnalG3N presents through DJI's compositor with vsync | Rows update in turn, bottom to top; a clean still picture is not enough to fly | **OPEN**, first priority |
-| Colour | Not decoded yet | Black-and-white picture | **OPEN** |
+| **A rolling wave when the camera moves** (seen by eye, v0.2) | PC model (synthetic pan, our decoder and writer code, a 100.08 Hz panel), then the same pan replayed on the goggles, GoPro at the right eyepiece | Two causes. (1) The wave: `fmask` leaves a 4 ms hole every 16 ms in the old capture ring, it climbs about 10.7 lines per field (23 % of shown rows 2+ fields old). (2) A tear: `--front` draws into the scanned buffer (29.7 % of refreshes). A ring without the window plus `--fsync`: 0.3 % old rows, no tear, +4.8 ms. On the goggles: old ring + `--front` breaks the bar in every frame; new ring + `--fsync` keeps it straight with small notches (891 of 893 fields pushed at row 109 or later, 0 errors) | **WORKS**: in a replay on the goggles and live with a drone (v0.3, 11 December) |
+| **Fat and thin bars flash now and then** (v0.3.0) | With the drone on, whole bands sat at the wrong height or could not be read | The ring C dump writer stalls 1-7 ms while there is a signal and did not mark it; the decoder spliced across the holes. Fix: the hook marks stalls (TM), daemon r13gw, `dec7=64` | **MOSTLY FIXED** in v0.3.1 ([#45](https://github.com/AndriiShramko/shramko-analog-fpv-link/issues/45)): replay on the goggles lost H 468 to 0, unplaced lines 58036 to 127; live rows 82 % (66 % before). |
+| **Bands lag on fast turns** (v0.3.1) | Seen by eye: the screen splits into horizontal bands on fast pans | About 18 % of rows are not refreshed in a field: the capture still loses air ([#46](https://github.com/AndriiShramko/shramko-analog-fpv-link/issues/46)) and the writer keeps the old rows ([#47](https://github.com/AndriiShramko/shramko-analog-fpv-link/issues/47)) | **OPEN** [#58](https://github.com/AndriiShramko/shramko-analog-fpv-link/issues/58). |
+| Colour | v0.4.1-alpha runs tinkerglass's colour decoder; our own decoder has none | Colour with v0.4, black-and-white with v0.3.1 | **WORKS** in v0.4 (one drone test) |
 | Which gain far from the drone | Index 0 tested up to 5 m only | `--gain N` for tests; an automatic gain is the plan | **OPEN** |
 | Checking DJI's gain after the stop | Read r25 30 s after our exit, in DJI's digital mode | DJI's own automatic gain moves the live value (6, 8, 22, 40 within seconds, no writes of ours). Check the gain table and that no value of ours is left | **WORKS** |
 | Lines damaged in one part of every capture ring | Mapped noisy rows to ring position on a recording | 66 % of them fell where the radio's own DMA writes (about a quarter of the ring). Decoder r12 `fmask` skips it: noisy lines -71 % | **WORKS**; recovering those rows is **OPEN** |
@@ -130,7 +138,7 @@ Floors that no receiver can remove are in the [display study](latency/DISPLAY-RO
 
 ## What to try next
 
-An automatic receiver gain from the signal level or the share of noisy lines; recovering the rows of the DMA window
+Fresh rows on fast turns; an automatic receiver gain from the signal level or the share of noisy lines; recovering the rows of the DMA window
 (a clean ring read); removing the receiver spur at the radio; fewer lost lines; why the raw ADC samples look circular
 while the samples after the radio's processing collapse; a probe that sees every flash.
 

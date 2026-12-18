@@ -9,10 +9,14 @@ pans, **a wave of lines rolls from bottom to top** as the rows refresh in turn. 
 
 **Bench and research only. Never in flight.** The latency is not proven yet.
 
-![Same stand, drone camera looking at a test chart on a laptop screen: stock gain (noise) and gain 0 (clean)](https://github.com/AndriiShramko/shramko-analog-fpv-link/raw/main/docs/journal/img/2026-12-11-stand-stock-vs-gain0.png)
+![A drone camera looking at a test chart, received by DJI Goggles 3: a clean black-and-white picture with the drone readouts](https://github.com/AndriiShramko/shramko-analog-fpv-link/raw/main/docs/journal/img/2026-12-11-gain0-clean-frame.png)
 
-*Frames from the decoder's screen buffer (not photographed through the eyepiece). Left: stock receiver gain.
-Middle: gain index 0. Right: gain 0 with antenna A alone.*
+*A still frame from the decoder's screen buffer (not photographed through the eyepiece): the drone camera looking
+at a test chart on a laptop screen.*
+
+> **Known issue (found 11 December 2026):** this version refuses to start right after the goggles were switched off
+> and on (`REFUSED: dji_glasses not running 3 min after adb came up`), although they are fine. Use
+> [v0.3.1-alpha](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/tag/v0.3.1-alpha).
 
 ## What changed
 
@@ -50,7 +54,7 @@ was started and stopped on the goggles without the drone on 11 December: gain se
 restored, `RESTORED`. Then I ran the package with the drone: it started, the gain read back as set, 8700-9400 lines
 per second reached the screen, I watched it through the goggles, and the stop ended with `RESTORED`.
 
-![Drone 3-5 m away: stock gain (noise) and gain 0 (a clean room scene with the drone's on-screen text)](https://github.com/AndriiShramko/shramko-analog-fpv-link/raw/main/docs/journal/img/2026-12-11-3to5m-stock-vs-gain0.png)
+Before and after, side by side: [the journal of that night](https://github.com/AndriiShramko/shramko-analog-fpv-link/blob/main/docs/journal/2026-12-11-goggles3-clean-picture.md).
 
 ## How it works
 
@@ -87,9 +91,10 @@ The gain method comes from [AnalG3N](https://github.com/0x796935/AnalG3N) (MIT-e
 
 ## Known limits
 
-- **A rolling wave on movement.** When the camera moves, rows update in turn and you see a wave of lines going
-  from bottom to top. Likely cause, not yet proven: the writer draws straight into the buffer that is on screen,
-  with the panel at about 100 Hz and NTSC at 59.94 fields per second. This is what I am fixing next.
+- **A rolling wave on movement.** When the camera moves you see a wave of lines going from bottom to top. The cause
+  is found (mainly a hole in the captured signal that climbs the screen, plus a tear from writing into the frame on
+  screen) and a fix is shown on the goggles with a replayed signal. **This release does not have the fix**, and the
+  live check with a drone is still to come: [the journal](https://github.com/AndriiShramko/shramko-analog-fpv-link/blob/main/docs/journal/2026-12-11-goggles3-clean-picture.md#the-rolling-wave-two-causes-found-the-same-night).
 - **Black-and-white only.** Colour is not decoded yet.
 - **Not every line arrives:** about 9300 video lines per second reach the screen, of the 15734 that NTSC sends.
 - **The latency is not proven yet.** In a 120 s flash test (436 flashes) a response shows 35-55 ms after the flash,
@@ -149,7 +154,7 @@ recorded signals, and come with a ready prompt for Claude Code, Codex, Cursor or
   `SHA256SUMS.txt`; the start script refuses to run when a program, the bring-up or `rx_gain.py` differs. The
   complete source of every program is in the zip (`source/`, with `source/rebuild.sh`); licences and notices are in
   `NOTICE.md` and `LICENSES/`. The zip is reproducible: `python release/build_zip_v0.2.py <folder>` in the
-  repository builds the same bytes.
+  repository builds the same bytes at the tag `v0.2.0-alpha`.
 
 Credits: OpenDJI (MIT, Copyright (c) 2026 LAP87), AnalG3N (MIT, the receiver gain method), natartos (AGPL-3.0,
 Copyright (c) 2026 grom-labs) and toolya (AGPL-3.0, toolya — https://toolya.dev), Shramko Goggles Link. DJI is a

@@ -8,7 +8,122 @@ work in progress lives on the branch
 and a glass-to-glass latency of at most 20 ms (ideally under 10 ms, 5 ms as the dream). The goggles must stay
 usable: everything we run on them is volatile or reversible.
 
-## Now (2026-12-11, night): where we are
+## Now (2026-12-14, evening): v0.5.4-alpha, the channel list works during a search
+
+- **Released:** [v0.5.4-alpha](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/tag/v0.5.4-alpha) (Latest; [notes](../release/RELEASE_NOTES-v0.5.4-alpha.md)),
+  `analog-v0.5.4-alpha.zip` sha256 `702c6aa5ff2c62fe68883eed7a6f8995dde1024484f4716cfea57c9f4ced18ab` (1731470 bytes, built three times with the
+  same result). PR [#161](https://github.com/AndriiShramko/shramko-analog-fpv-link/pull/161).
+- **Fixed:** the owner's report: over a live picture the list opened from the quick bar (Search) showed the channels
+  and did not move. tinkerglass' `wait_search()` kept the last list on screen for the ~13 s of a search and dropped
+  every button but BACK. Now the joystick moves during the search, OK says the search is still running, and the
+  selection stays on the same channel (or All channels) after it. One file of the pinned tinkerglass bundle changed
+  (`mods/analog/bin/channels`), with the patch and a dated modification notice in the package.
+- **Evidence (DJI Goggles 3, 01.00.1600, 14 December, no drone):** quick bar, console and Select Aircraft paths; with
+  this exact zip `status` over a v0.5.3 Temporary (`older_ours`), `end`, `try` (healthy). Over a live picture (drone on
+  R1) the list was checked before the fix: it moves once the search has ended.
+- **Upgrade:** v0.5.4 installs into its own folder, so a v0.5.0–v0.5.3 install shows as `older_ours`; `remove` or
+  `end`, then `install` or `try`.
+  The way out of an older install works with v0.5.4 itself (Shramko Goggles Link 1.7.1 runs Stop and Remove with the
+  recommended version): on the goggles, over a v0.5.3 Permanent, v0.5.4 `status` (`older_ours`), `boot-off`, `remove`
+  (back to stock, checked against the backup); over a v0.5.3 Temporary, v0.5.4 `end`. Then `try` on the same boot.
+- **Version channel:** serial 4, 01.00.1600: v0.5.4-alpha recommended, v0.5.3, v0.5.2 and v0.5.1 old.
+
+## Earlier: v0.5.2-alpha, Pause and Resume (2026-12-13, night)
+
+- **Released:** [v0.5.2-alpha](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/tag/v0.5.2-alpha) ([release README](../release/v0.5.2/README.md)),
+  `analog-v0.5.2-alpha.zip` sha256 `c0092093bf6eb26219587752932ff5806052bc071e4eac95c85842bfae9012af` (1738709 bytes, built twice from the
+  same commit with the same result). The tinkerglass bundle on the goggles is the same as in v0.5.0 and v0.5.1.
+- **New:** `pause` (tinkerglass' `tgd stop`, never `safe on`; it checks that DJI's screen and radio services run again)
+  and `resume` (`tgd start --detach` from the PC, then the health check) for the Permanent mode; `status` says whether
+  the installed tinkerglass is this package's (`ours`) and how its session runs (`session`); `install`, `try` and
+  `resume` refuse a tinkerglass this package did not install. The backup and `remove`'s copy of tgd moved from
+  `/data/local/tmp` to `/data/shramko-analog` (root, 0700) ([#140](https://github.com/AndriiShramko/shramko-analog-fpv-link/issues/140), L5 and L6).
+- **Evidence (DJI Goggles 3, 01.00.1600, 13 December), with this exact zip:** `install`, `status`, `pause` (5 s, both
+  DJI services running), `resume` (53 s, healthy), `remove` checked against the new backup (start files back to the
+  backup's bytes, the backup on the goggles deleted), `install` again, and a second `install` refused with exit 3. The
+  `remove` of the v0.5.1 install before it ran with a build that differs from this zip only in one line of text.
+- **Version channel:** serial 2, 01.00.1600: v0.5.2-alpha recommended, v0.5.1-alpha old.
+- **Safety:** an independent security review of the branch before the build: no high findings; the low ones were fixed
+  in the release, one is left with its reason in #140.
+
+## Earlier the same evening: v0.5.1-alpha, installable from Shramko Goggles Link
+
+- **Released:** [v0.5.1-alpha](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/tag/v0.5.1-alpha) ([release README](../release/v0.5.1/README.md)),
+  `analog-v0.5.1-alpha.zip` sha256 `570d9d16e2cef25622d6fd1a2daa2a6a9259019d3d74838fecda057f327ce741` (1731189 bytes,
+  built twice from the same commit with the same result). No Git Bash: `analog_cli.py` with `--json` gives Shramko Goggles
+  Link one result line with machine codes. `install` leaves tinkerglass' own USB mode off.
+- **Version channel:** the signed list `analog-channel.json` on the [`channel`](https://github.com/AndriiShramko/shramko-analog-fpv-link/tree/channel) branch, serial 1
+  ([contract](goggles-link-contract.md)). 01.00.1600: v0.5.1-alpha recommended; 01.00.1400: v0.4.2-alpha recommended,
+  v0.3.1-alpha old. A new analog version reaches Goggles Link without a new Goggles Link. Checked the way the program
+  reads it, on both addresses (GitHub raw and jsDelivr), with all three zips downloaded and their sha256 compared.
+- **Evidence (DJI Goggles 3, 01.00.1600, 13 December):** with an earlier build, a real power-off and on (Permanent
+  started by itself) and a drone: the channel search found it in 12 s on R1 5658 MHz, NTSC. With this exact zip:
+  `status` and `usb-off` both `done`, `on_at_power_on`, healthy, USB mode off.
+- **Safety:** an independent security review of the branch before the build (2 medium, 10 low findings). Fixed in the
+  release; what is left, with reasons: [#140](https://github.com/AndriiShramko/shramko-analog-fpv-link/issues/140).
+- **Not done:** `install` with this exact zip (its new step `tgd usb off` was run through `usb-off`); latency not
+  measured; one pair of goggles.
+
+## Earlier the same day: v0.5.0-alpha, analog in the goggles' own menu on 01.00.1600
+
+- **Released:** [v0.5.0-alpha](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/tag/v0.5.0-alpha) ([release README](../release/v0.5/README.md)):
+  ANALOG in *Select Aircraft* on firmware 01.00.1600, two modes. Temporary (`try`): tinkerglass in a RAM disk, nothing
+  of it starts after a power-off. Permanent (`install`): tinkerglass installed, starts at every power-on, `remove`
+  takes it off. tinkerglass by Zuim, analog mod by MacieGx, AGPL-3.0, pinned bundle `f5042f0`. The code that runs it is
+  Shramko Goggles Link's analog menu module ([PR #344](https://github.com/AndriiShramko/shramko-goggles-link/pull/344)).
+- **Evidence (DJI Goggles 3, 01.00.1600, 13 December, panel snapshots and adb reads):** Permanent installed with this package, then a real power-off and on: it started by itself (status `on_at_power_on`, start file present, SELinux permissive, adb there without service mode). `remove` on that boot deleted the start file and `/data/tinkerglass`; the start files were stock again. The version that was running stays in `/vendor/tinkerglass` with no start file until the next power-off (it never starts again), and until then `try` and `install` refuse, as they should. Same boot before that: try, end, install, the refusals over Permanent, remove: all as expected.
+- **Safety:** install only on clean goggles; a SHA-256 copy of the two start files first; `remove`, `end` and
+  `boot-off` work on any firmware; the removal checks the start files every time. An independent safety review held
+  the first version; all its findings were fixed and the re-check passed.
+- **Not done:** the BACK skip at power-on (tinkerglass' code has it) was not tried; latency not measured.
+
+## Earlier the same day: v0.4.1-alpha, a colour picture started from a PC
+
+- **Released:** [v0.4.1-alpha](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/tag/v0.4.1-alpha) (alpha, bench) ([release README](../release/v0.4/README.md)):
+  tinkerglass's analog engine (AGPL-3.0) on firmware 01.00.1400, inside the v0.3.1 start-up and restore code.
+- **Evidence:** drone run on 13 December, R1 5658 MHz, NTSC, from the PC: colour picture, sync 100 %, noise 0 %,
+  losses 0 %, 60 fields per second, signal -23 to -35 dB, no shifted rows. Every run restored cleanly.
+- **Two modes:** temporary (nothing stays after power-off): v0.4.1 from a PC on 01.00.1400, or a RAM-only session on
+  01.00.1600 (coming in Shramko Goggles Link). Permanent (stays in the goggles, chosen in their menu): the menu install
+  on 01.00.1600, in progress; tinkerglass already does it.
+- **Hardware:** the v0.4.1 launcher change has not yet been run on goggles. v0.3.1 stays the Latest one-click.
+- **Not done:** channel scan, latency measurement, PAL with a drone.
+
+## Previous state (2026-12-11, afternoon): v0.3.1-alpha
+
+- **Released:** [v0.3.1-alpha](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/tag/v0.3.1-alpha) (alpha, bench) ([release README](../release/v0.3.1/README.md)).
+  Risk and safety first: [SAFETY.md](../SAFETY.md), [DISCLAIMER.md](../DISCLAIMER.md). Agent prompt:
+  [AGENT_PROMPT.md](AGENT_PROMPT.md).
+- **Flashing bars, much smaller** ([#45](https://github.com/AndriiShramko/shramko-analog-fpv-link/issues/45)). The radio's capture stalls while the drone transmits and did
+  not mark the holes; the decoder spliced across them. Now the hook marks them and the decoder resyncs. Replay on the
+  goggles: lost horizontal sync 468 to 0, vertical drops 377 to 0, unplaced lines 58036 to 127. Live: rows refreshed
+  82 % on average (about 66 % before), about 11800 lines per second, foreign 0 %.
+- **No black gap every two minutes.** Run on the goggles: one unbroken run of 7 minutes with no restart, started right after a power cycle,
+  restored cleanly (drone off in that run).
+- **Starts right after a power cycle.** v0.2.0 and v0.3.0 refused there (SELinux hid DJI's process from the check).
+- **A live start now asks for `--accept-risk`.**
+- **Open:** bands that lag on fast turns ([#58](https://github.com/AndriiShramko/shramko-analog-fpv-link/issues/58), [#46](https://github.com/AndriiShramko/shramko-analog-fpv-link/issues/46), [#47](https://github.com/AndriiShramko/shramko-analog-fpv-link/issues/47)); the
+  arm lottery ([#36](https://github.com/AndriiShramko/shramko-analog-fpv-link/issues/36)); latency not measured ([#37](https://github.com/AndriiShramko/shramko-analog-fpv-link/issues/37)); black-and-white
+  ([#20](https://github.com/AndriiShramko/shramko-analog-fpv-link/issues/20)); +5 ms by model from the whole-field writer ([#44](https://github.com/AndriiShramko/shramko-analog-fpv-link/issues/44)).
+- **Next:** my own development is paused for a while. The tasks by level are in [#28](https://github.com/AndriiShramko/shramko-analog-fpv-link/issues/28).
+
+## Previous state (2026-12-11, midday): v0.3.0-alpha
+
+**What works, what does not and what we tried, on one page: [KNOWLEDGE.md](KNOWLEDGE.md).** Read it before you start.
+
+- **Released:** [v0.3.0-alpha](https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/tag/v0.3.0-alpha) (alpha, bench) ([release README](../release/v0.3/README.md)).
+- **The rolling wave is gone.** Ring C (no foreign window) plus a writer that shows each field whole. Live with the
+  drone: 15 minutes, 7.7 minutes of signal at about 8970 lines per second, foreign 0.0 % in every second, `RESTORED`.
+  I looked at it twice on my stand and found it flyable ([journal](journal/2026-12-11-goggles3-clean-picture.md#v030-alpha-live-with-the-drone)).
+- **Its price:** about +5 ms by model, from the whole-field writer (`--fsync`). `analog_start.sh --writer front`
+  removes those ~5 ms and brings the tear back (not the big wave). Getting both is [#44](https://github.com/AndriiShramko/shramko-analog-fpv-link/issues/44).
+- **Open:** bars that flash now and then (Help wanted: [#28](https://github.com/AndriiShramko/shramko-analog-fpv-link/issues/28).); the arm lottery ([#36](https://github.com/AndriiShramko/shramko-analog-fpv-link/issues/36)); the latency is
+  not measured on v0.3 ([#37](https://github.com/AndriiShramko/shramko-analog-fpv-link/issues/37)); black-and-white ([#20](https://github.com/AndriiShramko/shramko-analog-fpv-link/issues/20)); a fixed gain
+  ([#33](https://github.com/AndriiShramko/shramko-analog-fpv-link/issues/33)); about 9000 of 15734 lines per second ([#35](https://github.com/AndriiShramko/shramko-analog-fpv-link/issues/35)).
+- **Next:** my own development is paused for a while. The open problems are tasks by level in
+  [#28](https://github.com/AndriiShramko/shramko-analog-fpv-link/issues/28); pull requests are welcome.
+
+## Previous state (2026-12-11, night)
 
 **What works, what does not and what we tried, on one page: [KNOWLEDGE.md](KNOWLEDGE.md).** Read it before you start.
 **The plan, and how you can help: [PLAN.md](PLAN.md).** Task branches: [contribute/TASKS.md](contribute/TASKS.md).
@@ -30,9 +145,10 @@ The night with numbers: [journal/2026-12-11](journal/2026-12-11-goggles3-clean-p
 - **Limits:** gain tested up to 5 m, about 9300 of NTSC's 15734 lines per second, NTSC only, one eyepiece, start from
   a PC, firmware 01.00.1400 on one unit.
 
-## Next
+## Next, as planned that night
 
-1. The wave on movement: find the cause, test it without the drone, fix it. Then colour.
+1. The wave on movement: the cause is found and the fix is shown on the goggles with a replayed signal. Next: the live
+   check with a drone, then a release with the fix ([journal](journal/2026-12-11-goggles3-clean-picture.md)). Then colour.
 2. An automatic receiver gain, so the picture holds at any distance.
 3. Fewer lost lines; the receiver spur texture; the arm state after a bring-up.
 4. The first proven glass-to-glass number (the probe misses about half of the flashes today), then less latency
