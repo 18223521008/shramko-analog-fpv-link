@@ -152,14 +152,15 @@ function Expand-Tool([string]$Zip, [string]$Name) {
   if (Test-Path $tmp) { Remove-Item -Recurse -Force $tmp }
   Expand-Archive -Path $Zip -DestinationPath $tmp -Force
   if (Test-Path $dst) {
-    # Review #140 item 3: -ToolsDir may point at a folder that already holds an adb or python subfolder that
-    # is not this package's. Never replace a non-empty folder that is already there; ask for an empty one.
-    if (@(Get-ChildItem -LiteralPath $dst -Force -ErrorAction SilentlyContinue).Count -gt 0) {
+    # Review #140 item 3: a -ToolsDir given by hand may point at a folder that already holds an adb or python
+    # subfolder that is not this package's. Never replace a non-empty one there; ask for an empty folder. The
+    # package's own tools folder (the default) is still repaired in place, as before.
+    if ($ToolsDir -and @(Get-ChildItem -LiteralPath $dst -Force -ErrorAction SilentlyContinue).Count -gt 0) {
       Remove-Item -Recurse -Force $tmp
       Fail ('The tools folder already has a non-empty "' + $Name + '" subfolder that is not this package''s. ' +
             'Point -ToolsDir at an empty folder, or remove "' + $dst + '", and run again.')
     }
-    Remove-Item -Force $dst
+    Remove-Item -Recurse -Force $dst
   }
   Move-Item $tmp $dst
 }
@@ -291,7 +292,7 @@ if ($setup) {
   # check above and the start further down. Run this package's own copy, made now right after the check, from
   # its cache folder, rather than the file still sitting in Downloads.
   $setupRun = Join-Path $Cache (Split-Path -Leaf $setup)
-  Copy-Item -LiteralPath $setup -Destination $setupRun -Force
+  if ($setup -ne $setupRun) { Copy-Item -LiteralPath $setup -Destination $setupRun -Force }   # not onto itself
   $env:ANALOG_GGL_SETUP = $setupRun -replace '\\', '/'
   $leaf = Split-Path -Leaf $setup
   Say ('  Using: ' + $leaf)
