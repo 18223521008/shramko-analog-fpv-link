@@ -283,12 +283,19 @@ def test_signer_end_to_end(key, tmp_path, monkeypatch):
     src = base_doc()
     for k in ('type', 'contract', 'serial', 'published'):
         src.pop(k)
-    for fw in src['firmwares']:
-        for v in fw['versions']:
+    # One stub per unique zip, and every version (firmwares AND models) gets the size and sha of its
+    # own zip: a zip shared by two versions (the N3 model reuses the Goggles 3 package) must agree, or
+    # the signer refuses it. Iterate the signer's own all_versions, and take the numbers from the stub
+    # we build, never a hard-coded size, so adding a version to the source cannot leave this stale.
+    probe = dict(src, type=cl.TYPE, contract=cl.CONTRACT, serial=7, published='x')
+    built = {}
+    for _label, v in cl.all_versions(probe):
+        name = v['zip_url'].rsplit('/', 1)[1]
+        if name not in built:
             data = make_zip({v['entry']['path']: 'x'})
-            name = v['zip_url'].rsplit('/', 1)[1]
             (zips / name).write_bytes(data)
-            v.update(zip_size=len(data), zip_sha256=hashlib.sha256(data).hexdigest())
+            built[name] = (len(data), hashlib.sha256(data).hexdigest())
+        v['zip_size'], v['zip_sha256'] = built[name]
     (tmp_path / 'src.json').write_text(json.dumps(src), encoding='utf-8')
     seed = key.private_bytes_raw() if hasattr(key, 'private_bytes_raw') else None
     if seed is None:
