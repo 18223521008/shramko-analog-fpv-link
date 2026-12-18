@@ -24,6 +24,12 @@ Getting analog onto a Goggles 2 has two parts:
 
 So: you bring the die up (OpenDJI), then this module's `try` deploys and runs the picture; `end` takes it back down.
 
+**Why this is not one button like the Goggles 3**, and the nearest path inside the project's rules, is in
+[`docs/one-button.md`](../../../../docs/one-button.md). In short: the Goggles 3 service-mode command does not open
+root ADB on a Goggles 2, the only root path is an exploit plus a firmware step (both outside our rules), and no
+internal-radio analog exists for the Goggles 2 yet. The result JSON carries a `g2` object (`ready`, `reason`,
+`needs`) so Goggles Link can drive one guided flow across models.
+
 ## Try only (permanent mode is the goal, not available yet)
 
 The aim for Goggles 2 is a **permanent** mode — analog that starts at every power-on and survives a reboot, with
