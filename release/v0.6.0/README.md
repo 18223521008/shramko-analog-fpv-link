@@ -5,9 +5,14 @@
   v0.5.4 made is this package's own (`ours` true), so `status`, `pause`, `resume` and `remove` work on it as before.
 - **DJI Goggles N3** (firmware 01.00.0900) and **DJI Goggles 2**: `analog_cli.py` reads the model from the goggles
   (`getprop ro.product.device`, never from USB names) and hands every command to `models/n3/` or `models/g2/`.
-  Permanent comes first there too: analog after every power-on, `remove` puts back the files it changed, checked by
-  SHA-256. What each model can do, what it writes and how to undo it: `models/n3/README.md`, `models/g2/README.md`.
-  A command a model cannot do yet is refused before any change.
+  Each model says itself what it can do; a command it cannot do is refused before any change.
+- **N3: Try (gone after power-off), `end`, `pause` and `resume`.** Permanent is not in this release: analog-n3 has a
+  boot path with a backup and an undo, but nobody has reported it working on 01.00.0900, and public reports on a
+  similar boot path describe goggles that lost their menu or did not start after a reboot. We do not write untested
+  start files on your goggles. Details: `models/n3/README.md`. Help us get Permanent there: issue #73.
+- **Goggles 2: Try and `end` only.** Analog on the Goggles 2 needs the radio chip brought up from a PC over USB
+  every power-on (OpenDJI's own bench step, which you run yourself after rooting with OpenG2); nothing yet starts it
+  at power-on. This module then shows the picture and takes it back down. Details: `models/g2/README.md`. Issue #75.
 - **We have not run N3 or Goggles 2 ourselves.** The code comes from projects whose owners run it on their goggles
   (N3: [analog-n3](https://github.com/TamairNV/analog-n3), GPL-3.0; Goggles 2: [OpenDJI](https://github.com/LAP87/OpenDJI),
   MIT). If you have these goggles, tell us how it went: issue #73 (N3), issue #75 (Goggles 2).
